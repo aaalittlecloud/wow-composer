@@ -13,12 +13,12 @@ Double-click `index.html`, or open it from any static server. No build step, no 
 ## How to play
 
 - Snow falls and slowly builds a layer on the top edge of the input box; it takes about half a minute to fill up.
-- Press and hold on the snow to pack a snowball; drag it along the snow surface and it eats the snow in its path and grows as it rolls. The path it leaves is bare. Only a ball in hand eats snow: once you let go it just rests where it lands.
+- Press and hold on the snow to pack a snowball; drag it along the snow surface and it eats the snow in its path and grows as it rolls, up to a largest size. The path it leaves is bare. Only a ball in hand eats snow: once you let go it just rests where it lands.
 - Release to throw it with the cursor's velocity; a snowball that lands on the snow bursts into a heap and sprays crumbs.
 - Hold a small snowball above a big one (or above a snowman) and release to stack it, up to three tiers.
 - A ball too big to sit steadily, or a fourth tier of any size: the whole stack collapses into a heap with a few crumbs.
 - A snowball that hits a snowman: the head drops back onto the snow as a plain snowball and stays where it lands, while the body and the ball that hit it burst into crumbs; press down on a snowman's head long enough and it collapses into a mound with a small peak beside it. A snowball in hand is carried past snowmen; pressed down through one to the top edge of the input box, it collapses it into a mound.
-- A snowball rolled past either end of the input box falls off; a snowball in hand can be dragged below the top edge of the input box and then stays on the ground, until the cursor goes below the middle of the box; cleared snow slowly builds back up; a collapsed snowman never grows back.
+- A snowball rolled past either end of the input box falls off; a snowball in hand can be dragged below the top edge of the input box and then stays on the ground: it is let go only at the two ends, when the cursor goes below the middle of the box there; cleared snow slowly builds back up; a collapsed snowman never grows back.
 
 ## Use it on your own input box
 
@@ -49,7 +49,7 @@ christmas/
 - All sizes scale with "input box width ÷ 1045"; 1045 is the pixel width of the input box in the original demo recording.
 - The snow layer lies on the flat part of the input box's top edge only: it stops where the rounded corners begin. Balls follow the top outline round the corners and roll off the side. The corner radius is read from the element's computed style.
 - The snow layer is a one-dimensional height field, one thickness per column, with angle-of-repose slumping and corner rounding.
-- A snowball is a circle with area. A ball in hand that is dragged along sits on the top edge of the input box and eats the snow inside its own body, so the path behind it is bare; half of the snow it eats becomes its own volume. A ball that stands still, or one that has been let go, rests in the snow.
+- A snowball is a circle with area. A ball in hand that is dragged along sits on the top edge of the input box and eats the snow inside its own body, so the path behind it is bare; half of the snow it eats becomes its own volume. A ball that stands still, or one that has been let go, rests in the snow. A snowball grows up to a largest radius of 50 px times the size scale; the biggest ball in the original video is about 45 px in radius.
 - Balls and snowmen rest a little lower than the top edge of the input box, so that they never seem to hover on it.
 - A held ball is carried past snowmen without knocking them down; pressing it down through a snowman, from its head to the top edge of the input box, collapses the snowman into a mound.
 - A snowman is a stack of two or three balls; a collapsed snowman never regrows.

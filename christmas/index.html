@@ -153,7 +153,7 @@
  *
  * Behaviour:
  *   1. The top edge of the input box starts bare; snowflakes fall and slowly build a layer of snow.
- *   2. Press on the snow to scoop a snowball; drag it along the surface and it eats the snow it rolls over and grows.
+ *   2. Press on the snow to scoop a snowball; drag it along the surface and it eats the snow it rolls over and grows, up to a largest size.
  *      Only a ball in hand eats snow: one that has been let go just rests where it lands.
  *   3. Release to throw it with the cursor's velocity; a ball that lands on the snow bursts into a mound and sprays crumbs.
  *   4. Drop a small snowball on top of a big one (or a snowman) and it becomes a snowman: up to three tiers. A ball that
@@ -161,7 +161,7 @@
  *   5. A snowball hitting a snowman leaves the head as a plain snowball that drops straight down onto the snow and stays
  *      there, while the body and the ball that hit it burst into crumbs; pressing a snowman's head and pushing down
  *      collapses it into a mound with a small peak beside it.
- *   6. Snowballs that roll off either end of the input box fall; a ball in hand dragged below the top edge of the input box stays on the ground, and is let go when the cursor goes below the middle of the box; cleared snow slowly builds back up. Snowmen do not grow back.
+ *   6. Snowballs that roll off either end of the input box fall; a ball in hand dragged below the top edge of the input box stays on the ground, and is let go only at the two ends, when the cursor goes below the middle of the box there; cleared snow slowly builds back up. Snowmen do not grow back.
  *
  * All sizes scale with "input box width / 1045"; 1045 is the pixel width of the input box in the original demo video.
  *
@@ -188,6 +188,7 @@
   const MAX_SLOPE = 1.0;        // tangent of the angle of repose: steeper snow slumps
   const SPLAT_SPEED = 520;      // landing speed above which a snowball bursts
   const ROLL_EFFICIENCY = 0.5;  // share of the snow a rolling ball eats that becomes its own volume
+  const MAX_BALL_RADIUS = 50;   // the largest a snowball grows (times the size scale): the biggest ball in the original video is about 45 px in radius at 1045
   const MAX_TIERS = 3;          // a snowman has at most three tiers
   const EDGE_SINK = 1.5;        // px (times the size scale) by which balls and snowmen sit lower than the top edge of the input box
   const SINK_TIME = 1 / 30;     // a collapsing snowman's head is swallowed by its mound within one frame at 30 fps
@@ -577,7 +578,7 @@
       const top = Math.min(this.surfaceY(x - 0.7 * r), this.surfaceY(x), this.surfaceY(x + 0.7 * r)); // the highest snow under the ball
       if (top === Infinity || ball.y + r < top) { ball.contact = false; return false; }
       ball.contact = true;
-      if (Math.abs(moved) < 0.01) { ball.y = this.restY(x, r); return true; }
+      if (Math.abs(moved) < 0.2 * k) { ball.y = this.restY(x, r); return true; } // it hardly moved: it rests where it is, also when snow has piled up round it
       const g0 = this.edgeY(x), seat = (g0 === Infinity ? this.groundY : g0) + EDGE_SINK * k - r; // it eats its way down to the top edge of the input box
       ball.y = ball.held ? seat : ball.y + (seat - ball.y) * 0.5;
       const mid = (x - this.rect.left) / this.cw;
@@ -589,7 +590,16 @@
         const keep = Math.max(0, this.edgeY(this.rect.left + (i + 0.5) * this.cw) - ball.y - Math.sqrt(r * r - d * d)); // snow above the ball's underside
         if (this.h[i] > keep) { taken += (this.h[i] - keep) * this.cw; this.h[i] = keep; this.packed[i] = 1; }
       }
-      if (taken > 0) { ball.area += taken * ROLL_EFFICIENCY; this.sizeBall(ball); }
+      // the strip its centre crossed this frame is cleared as well, so that a fast drag leaves no ridges between one frame's bite and the next
+      const a0 = Math.min(x, x - moved), a1 = Math.max(x, x - moved);
+      for (let i = Math.max(0, Math.ceil((a0 - this.rect.left) / this.cw - 0.5)); i <= Math.min(this.n - 1, Math.floor((a1 - this.rect.left) / this.cw - 0.5)); i++) {
+        if (this.h[i] > 0) { this.h[i] = 0; this.packed[i] = 1; }
+      }
+      if (taken > 0) { // it grows by half the snow it ate, up to the largest a snowball gets; snow that piles up round a ball that is barely moving is not swallowed in one go
+        const most = Math.PI * (MAX_BALL_RADIUS * k) ** 2 * ball.dens;
+        ball.area = Math.min(ball.area + Math.min(taken, 3 * LAYER * k * Math.abs(moved)) * ROLL_EFFICIENCY, Math.max(ball.area, most));
+        this.sizeBall(ball);
+      }
       return true;
     }
 
@@ -950,6 +960,8 @@
       const speed = Math.hypot(vx, vy);
       if (speed > 2400) { vx *= 2400 / speed; vy *= 2400 / speed; }
       if (ball.contact && vy < 0) vy = 0; // flicked while touching the snow, it rolls along the surface instead of lifting off
+      const gy = this.edgeY(ball.x);
+      if (ball.contact && vy > 0 && gy !== Infinity && ball.y + ball.r >= gy + EDGE_SINK * this.k - 0.5) vy = 0; // it is already sitting on the top edge of the input box: it cannot be thrown down into it
       this.held = null;
       ball.held = false;
       try { this.canvas.releasePointerCapture(e.pointerId); } catch (_) { /* ignore */ }
@@ -1077,13 +1089,16 @@
 
       // 5) the held ball follows the cursor and grows when dragged along the snow; a snowman it is pressed down through collapses
       let held = this.held;
-      if (held && this.ptr.y > (this.rect.top + this.rect.bottom) / 2) { // dragged below the middle of the input box: it is put down where it is
-        held.held = false;
-        held.vx = held.vy = 0;
-        held.air = 0;
-        this.held = null;
-        this.applyCursor();
-        held = null;
+      { // let go at the two ends only: below the middle of the input box, past the flat part of its top edge. In between, however far down the cursor goes, the ball stays in hand on the ground
+        const r = this.rect;
+        if (held && this.ptr.y > (r.top + r.bottom) / 2 && (this.ptr.x < r.left + this.radius || this.ptr.x > r.right - this.radius)) {
+          held.held = false;
+          held.vx = held.vy = 0;
+          held.air = 0;
+          this.held = null;
+          this.applyCursor();
+          held = null;
+        }
       }
       if (held) {
         const p = this.ptr;
@@ -1144,7 +1159,7 @@
             if (ball.stuck) { ball.vx = 0; ball.vy = 0; ball.contact = true; ball.y = ry; continue; } // ... and stays where it lands
             const a = this.surfaceY(ball.x - 3), b = this.surfaceY(ball.x + 3);
             const slope = a === Infinity ? -1 : b === Infinity ? 1 : clamp((b - a) / 6, -1, 1); // > 0: lower on the right; past an end the snow drops away
-            if (ball.vx) ball.vx += G * slope * sdt * 0.5; // a ball that is already rolling follows the slope; one at rest stays where it was put down
+            if (ball.vx || this.edgeY(ball.x) !== this.groundY) ball.vx += G * slope * sdt * 0.5; // a ball that is already rolling, or one on the rounded corner, follows the slope; one at rest on the snow stays where it was put down
             ball.vy = 0; // while touching the snow the height is set by the surface alone (see touch)
             this.touch(ball, 0); // only a ball in hand eats snow: one that has been let go just rests on it
           }
