@@ -2,7 +2,7 @@
 
 > One style from the [wow-composer](../README.md) collection.
 
-An **unofficial recreation** of the "Let it snow" holiday easter egg on Claude's chat home page: a zero-dependency page where snowflakes pile up on the top edge of the input box, and you can scoop snow, roll snowballs and stack snowmen.
+A snowy input box: a zero-dependency page where snowflakes pile up on the top edge of the input box, and you can scoop snow, roll snowballs and stack snowmen.
 
 ![Preview](preview.png)
 
@@ -17,7 +17,7 @@ Double-click `index.html`, or open it from any static server. No build step, no 
 - Release to throw it with the cursor's velocity; a snowball that lands on the snow bursts into a heap and sprays crumbs.
 - Hold a small snowball above a big one (or above a snowman) and release to stack it, up to three tiers.
 - A ball too big to sit steadily, or a fourth tier of any size: the whole stack collapses into a heap with a few crumbs.
-- A snowball that hits a snowman turns the whole stack into one snowball that drops from the head back onto the snow and sprays crumbs; press down on a snowman's head long enough and it collapses into a heap.
+- A snowball that hits a snowman: the head drops back onto the snow as a plain snowball and stays where it lands, while the body and the ball that hit it burst into crumbs; press down on a snowman's head long enough and it collapses into a mound with a small peak beside it.
 - A snowball rolled past either end of the input box falls off; a snowball in hand drops automatically once it is dragged below the top edge of the input box; cleared snow slowly builds back up; a collapsed snowman never grows back.
 
 ## Use it on your own input box
@@ -47,6 +47,7 @@ christmas/
 ## Implementation notes
 
 - All sizes scale with "input box width ÷ 1045"; 1045 is the pixel width of the input box in the original demo recording.
+- The snow layer lies on the flat part of the input box's top edge only: it stops where the rounded corners begin. Balls follow the top outline round the corners and roll off the side. The corner radius is read from the element's computed style.
 - The snow layer is a one-dimensional height field, one thickness per column, with angle-of-repose slumping and corner rounding.
 - A snowball is a circle with area; when it rolls over snow, 30% of the snow it eats becomes its own volume.
 - A snowman is a stack of two or three balls; a collapsed snowman never regrows.
@@ -57,12 +58,13 @@ christmas/
 - The arms of a three-tier snowman grow from the middle ball, based on the three-tier snowman with the red scarf in the original video.
 - Heap shapes (the low dome of a landed ball, the broad heap with a small peak of a collapse) and the knock-down and press-to-collapse sequences were calibrated against frame-by-frame captures of the original; the rate at which cleared snow builds back up, and the outline and shadow in light themes, are our own choices.
 - The scarf appears about half the time and the face looks toward the middle of the input box, based on the four snowmen in the video.
+- The peak of a collapsed snowman forms on the side behind it (away from the middle of the input box). The video shows one collapse only, of a snowman on the right that faces the middle.
 
 ## Disclaimer
 
-- **Unofficial.** This project recreates a holiday easter egg on Anthropic Claude's chat home page, for learning and demonstration only. It is not affiliated with, endorsed by, or authorized by Anthropic or Claude.
+- **Unofficial.** This project is an independent re-creation, made for learning and demonstration only. It is not affiliated with, endorsed by, or authorized by any third-party product or company.
 - **No original code or assets.** The original is closed source. This project's code was written from scratch and the snowmen and other graphics are drawn originally; it contains none of the original code, images, fonts or video.
-- **Trademarks belong to their owners.** Names and logos such as Claude and Anthropic belong to their respective owners and are used for identification only.
+- **Trademarks belong to their owners.** Any third-party names and logos belong to their respective owners and are used for identification only.
 - **The behaviour is an approximation.** Details may differ from the original; consistency is not guaranteed.
 - **Provided as is.** No express or implied warranty; use at your own risk.
 - **Rights holder objections.** If a rights holder finds this project inappropriate, please contact the author and it will be handled promptly.

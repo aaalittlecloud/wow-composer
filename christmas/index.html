@@ -146,7 +146,7 @@
 
 <script>
 /*
- * SnowBox — makes any input box snow (a re-creation of the "Let it snow" easter egg on Claude's chat home page).
+ * SnowBox — makes any input box snow.
  *
  *   const snow = SnowBox.mount(document.querySelector('.composer'));
  *   snow.destroy();
@@ -157,8 +157,9 @@
  *   3. Release to throw it with the cursor's velocity; a ball that lands on the snow bursts into a mound and sprays crumbs.
  *   4. Drop a small snowball on top of a big one (or a snowman) and it becomes a snowman: up to three tiers. A ball that
  *      is too big to sit, or a fourth tier (of any size), collapses the stack into a mound with a few crumbs.
- *   5. A snowball hitting a snowman turns the whole stack into one snowball that drops back onto the snow and sprays
- *      crumbs; pressing a snowman's head and pushing down collapses it into a mound.
+ *   5. A snowball hitting a snowman leaves the head as a plain snowball that drops straight down onto the snow and stays
+ *      there, while the body and the ball that hit it burst into crumbs; pressing a snowman's head and pushing down
+ *      collapses it into a mound with a small peak beside it.
  *   6. Snowballs that roll off either end of the input box fall; cleared snow slowly builds back up. Snowmen do not grow back.
  *
  * All sizes scale with "input box width / 1045"; 1045 is the pixel width of the input box in the original demo video.
@@ -187,6 +188,9 @@
   const SPLAT_SPEED = 520;      // landing speed above which a snowball bursts
   const ROLL_EFFICIENCY = 0.3;  // share of the snow rolled over that becomes ball volume
   const MAX_TIERS = 3;          // a snowman has at most three tiers
+  const SINK_TIME = 1 / 30;     // a collapsing snowman's head is swallowed by its mound within one frame at 30 fps
+  const PEAK_DELAY = 0.02;      // seconds before the head's snow starts to gather into the small peak beside the mound
+  const PEAK_TIME = 0.27;       // seconds the peak takes to rise
   const MAX_BALLS = 16;
   const SETTLE = 0.22;          // seconds a ball takes to slide into place on a snowman
 
@@ -235,6 +239,7 @@
       this.cw = 2;         // column width of the snow height field
       this.n = 0;
       this.endCols = 0;
+      this.radius = 0;    // corner radius of the input box
       this.h = null;       // snow depth per column
       this.cap = null;     // full depth per column
       this.tmp = null;
@@ -366,10 +371,15 @@
       const h = new Float32Array(n), cap = new Float32Array(n);
       const R = END_RADIUS * k, T = LAYER * k;
       const fill = clamp(this.opt.prewarm, 0, 1);
+      // corner radius of the input box: the snow lies on the flat part of the top edge only, the balls follow the rounded corners
+      const rad = getComputedStyle(this.box).borderTopLeftRadius || '0';
+      let corner = parseFloat(rad) || 0;
+      if (rad.indexOf('%') >= 0) corner *= Math.min(width, r.bottom - r.top) / 100;
+      this.radius = clamp(corner, 0, width / 2, (r.bottom - r.top) / 2);
       for (let i = 0; i < n; i++) {
         const t = (i + 0.5) / n;
-        const d = Math.min(t, 1 - t) * width;                 // distance to the nearest end
-        const end = d < R ? Math.sqrt(1 - (1 - d / R) * (1 - d / R)) : 1; // rounded ends
+        const d = Math.min(t, 1 - t) * width - this.radius;   // distance to the nearest end of the flat top
+        const end = d <= 0 ? 0 : d < R ? Math.sqrt(1 - (1 - d / R) * (1 - d / R)) : 1; // none on the rounded corners, rounded ends
         cap[i] = T * (0.93 + 0.14 * this.noise(t * width / (90 * k))) * end;
         if (old && oldN > 1) {
           const p = t * (oldN - 1), a = Math.floor(p), b = Math.min(oldN - 1, a + 1);
@@ -381,12 +391,35 @@
       this.h = h;
       this.cap = cap;
       this.tmp = new Float32Array(n);
-      this.endCols = clamp(Math.ceil(R / cw), 0, n >> 1);
+      this.packed = new Uint8Array(n); // columns that hold their shape: the mound and peak of a collapsed snowman
+      this.endCols = clamp(Math.ceil((this.radius + R) / cw), 0, n >> 1);
+      let iL = 0;
+      while (iL < n && cap[iL] <= 0) iL++;
+      this.iL = iL; this.iR = n - 1 - iL; // the layer spans these columns: the flat part of the top edge
       this.lastLeft = r.left;
 
       const dots = clamp(Math.round(width * T / 13), 0, 1600);
       this.grain = [];
       for (let i = 0; i < dots; i++) this.grain.push({ x: Math.random(), d: rand(0.08, 0.95), s: rand(0.8, 1.5) });
+    }
+
+    // y of the input box's top outline at an x position: the top edge, curving down round the corners; Infinity outside the box
+    edgeY(x) {
+      const r = this.rect, R = this.radius;
+      if (x < r.left || x > r.right) return Infinity;
+      const d = Math.min(x - r.left, r.right - x);
+      if (d >= R) return this.groundY;
+      const q = R - d;
+      return this.groundY + R - Math.sqrt(R * R - q * q);
+    }
+
+    // the lowest a ball's centre may sit at x without touching the input box itself: on the top edge, or on the rounded corner further in
+    clearY(x, r) {
+      const R = this.radius, d = Math.max(0, Math.min(x - this.rect.left, this.rect.right - x));
+      if (R <= 0 || d >= R) return this.groundY - r;
+      const q = R - d; // how far the centre is past the start of the corner
+      const arc = this.groundY + R - Math.sqrt((R + r) * (R + r) - q * q); // resting on the rounded corner
+      return q < r ? Math.min(arc, this.groundY - Math.sqrt(r * r - q * q)) : arc; // ... or on the end of the flat top
     }
 
     // y of the snow surface at an x position; Infinity outside the input box
@@ -396,7 +429,7 @@
       const p = (x - r.left) / this.cw - 0.5;
       const i = clamp(Math.floor(p), 0, this.n - 2), f = clamp(p - i, 0, 1);
       const a = this.h[i], b = this.h[i + 1];
-      return this.groundY - (a + (b - a) * f);
+      return this.edgeY(x) - (a + (b - a) * f);
     }
 
     /* ---------- snow layer ---------- */
@@ -437,10 +470,11 @@
 
     // angle of repose: where two neighbouring columns differ by more than the limit, snow slides from the high one to the low one; the rounded ends are left alone
     relax() {
-      const { h, n, cw, endCols: e } = this;
+      const { h, n, cw, endCols: e, packed } = this;
       const maxStep = MAX_SLOPE * cw;
       for (let pass = 0; pass < 2; pass++) {
         for (let i = e; i < n - 1 - e; i++) {
+          if (packed[i] || packed[i + 1]) continue; // packed snow keeps its shape
           const d = h[i] - h[i + 1];
           if (d > maxStep && h[i] > 0) {
             const move = Math.min(h[i], (d - maxStep) * 0.15);
@@ -458,6 +492,7 @@
         const j = n - 1 - i;
         if (h[j] > this.cap[j]) h[j] = this.cap[j];
       }
+      for (let i = 0; i < n; i++) if (this.cap[i] <= 0) h[i] = 0; // no snow on the rounded corners of the input box
     }
 
     /* ---------- snowflakes ---------- */
@@ -497,10 +532,12 @@
     sizeBall(ball) { ball.r = Math.sqrt(ball.area / (Math.PI * ball.dens)); }
     killBall(ball) { ball.gone = true; }
 
-    // height of a ball's centre at rest: sunk at most 0.22r into the snow; where the snow is too thin (or eaten) it sits on the top edge of the input box, never below it
+    // height of a ball's centre at rest: sunk at most 0.22r into the snow; where the snow is too thin (or eaten) it sits on the input box itself, never inside it
     restY(x, r) {
       const sy = this.surfaceY(x);
-      return sy === Infinity ? Infinity : this.groundY - r - Math.max(0, this.groundY - sy - 0.22 * r);
+      if (sy === Infinity) return Infinity;
+      const depth = this.edgeY(x) - sy; // snow above the box at x
+      return Math.min(this.clearY(x, r), sy - r + Math.min(0.22 * r, depth));
     }
 
     // scoop a snowball out of the snow
@@ -529,6 +566,7 @@
       const half = Math.max(0.9 * ball.r, 40 * this.k); // reach of the bite: cosine edges keep the slope within the angle of repose, so the path is not filled in at once
       const mid = (ball.x - this.rect.left) / this.cw;
       const i0 = Math.max(0, Math.ceil(mid - half / this.cw)), i1 = Math.min(this.n - 1, Math.floor(mid + half / this.cw));
+      this.packed.fill(0, Math.max(0, i0 - 2), Math.min(this.n, i1 + 3)); // a ball rolling over packed snow loosens it
       // a ball that just landed only presses a shallow dent; after that it eats in proportion to the distance rolled, so standing still does not dig deeper
       const sweep = ball.fresh ? 1 : Math.min(1, Math.abs(moved) / this.cw);
       const depth = (ball.fresh ? 0.3 : 1.5) * ball.r * sweep;
@@ -537,7 +575,7 @@
         const d = (i + 0.5 - mid) * this.cw;
         if (d >= half || d <= -half) continue;
         const w = 0.5 * (1 + Math.cos(Math.PI * d / half));
-        const take = Math.max(0, Math.min(this.h[i] - 1.2 * this.k, depth * w)); // leave a thin floor: a fine line remains after the ball has passed
+        const take = Math.max(0, Math.min(this.h[i], depth * w)); // a ball that rolls clears its path down to the input box
         this.h[i] -= take;
         taken += take * this.cw;
       }
@@ -569,7 +607,8 @@
     manGeom(m) {
       const balls = [];
       // the bottom ball sinks at most 0.28r into the snow; where the snow is thin it sits on the top edge
-      let y = this.groundY - m.balls[0].r - Math.max(0, this.groundY - m.y - 0.28 * m.balls[0].r);
+      const g0 = this.edgeY(m.x), base = g0 === Infinity ? this.groundY : g0;
+      let y = base - m.balls[0].r - Math.max(0, base - m.y - 0.28 * m.balls[0].r);
       for (let i = 0; i < m.balls.length; i++) {
         const b = m.balls[i], r = b.r;
         let x = m.x, by = y;
@@ -626,19 +665,56 @@
       return false;
     }
 
-    // collapse into a mound: the snowman's snow goes back into the layer over about 0.3 s, the snowman sinks into the mound from the bottom up, and a few crumbs fly
+    // collapse into a mound: the lower balls melt into a wide, round-topped mound at once and the head sinks into it within a frame;
+    // its snow then gathers into a small peak beside the mound over the next quarter of a second, and a few crumbs fly out sideways
     collapseToPile(m, extra) {
-      // the lower tiers spread into a wide, low mound; the top ball leaves a small peak on top
-      const tiers = m.balls, last = tiers.length - 1;
-      let broad = extra ? Math.PI * extra.r * extra.r : 0;
-      for (let i = 0; i < last; i++) broad += Math.PI * tiers[i].r * tiers[i].r;
-      const peak = Math.PI * tiers[last].r * tiers[last].r;
-      const g = this.manGeom(m), top = g[last];
-      this.burst(top.x, top.y, top.r, 10, Math.max(3 * this.k, top.r * 0.25));
-      m.collapsing = { total: broad + peak, left: broad + peak, broad, peak,
-        sb: Math.max(8 * this.k, 0.55 * Math.sqrt(broad)), sp: Math.max(4 * this.k, 0.35 * Math.sqrt(peak)) };
+      const g = this.manGeom(m), last = g.length - 1, r0 = g[0].r, top = g[last], k = this.k;
+      const head = Math.PI * top.r * top.r;
+      const grow = extra ? Math.sqrt(1 + extra.area / (Math.PI * r0 * r0)) : 1; // a ball dropped on top makes the mound a little bigger
+      const hw = 2 * r0 * grow;             // half-width of the mound
+      const back = -m.nose * r0 / this.cw;   // the mound and its peak lean towards the side behind the snowman
+      const dc = (m.x - this.rect.left) / this.cw - 0.5 + 0.2 * back, pc = (m.x - this.rect.left) / this.cw - 0.5 + 1.1 * back;
+      const hp = Math.sqrt(1.2 * head);     // the peak is an uneven triangle: steep towards the snowman, long towards the outside
+      const g0 = this.edgeY(m.x);
+      m.collapsing = { t: 0, sink: 0, fd: 0, p: 0, h: m.y - (top.y - top.r), base: (g0 === Infinity ? this.groundY : g0) - m.y, dc, pc, hw, hp, head,
+        dome: 1.3 * r0 * grow + 3 * head / (4 * hw) }; // the mound first holds the head's snow too
+      const i0 = Math.max(0, Math.floor(dc - hw / this.cw)), i1 = Math.min(this.n - 1, Math.ceil(dc + hw / this.cw));
+      const j0 = Math.max(0, Math.floor(pc - 0.5 * hp / this.cw)), j1 = Math.min(this.n - 1, Math.ceil(pc + 1.17 * hp / this.cw));
+      this.packed.fill(1, Math.min(i0, j0), Math.max(i1, j1) + 1); // the mound keeps its shape: it is steeper than loose snow
+      for (let i = 0; i < 12; i++) {
+        const dir = i % 2 ? 1 : -1, vx = dir * rand(0.5, 1) * 1000 * k;
+        this.crumb(m.x + dir * rand(0.5, 1) * r0, m.y - rand(0.5, 1.5) * r0, vx, rand(-160, 40) * k, rand(2.2, 5) * k, true);
+      }
       m.press = null;
       if (this.pressing === m) this.pressing = null;
+    }
+
+    // add a share of the collapse mound: a parabola (flat top, steep flanks) centred on the snowman, measured from the snow level it stood on
+    mound(c, frac) {
+      const i0 = Math.max(0, Math.floor(c.dc - c.hw / this.cw)), i1 = Math.min(this.n - 1, Math.ceil(c.dc + c.hw / this.cw));
+      for (let i = i0; i <= i1; i++) {
+        const t = (i - c.dc) * this.cw / c.hw;
+        if (t > -1 && t < 1) {
+          const top = c.base + frac * c.dome * (1 - t * t);
+          if (this.h[i] < top) this.h[i] = top;
+        }
+      }
+    }
+
+    // move a share of the head's snow out of the mound and into the small peak beside it
+    peak(c, dp) {
+      const amp = dp * c.hp;
+      const j0 = Math.max(0, Math.floor(c.pc - 0.5 * c.hp / this.cw)), j1 = Math.min(this.n - 1, Math.ceil(c.pc + 1.17 * c.hp / this.cw));
+      for (let i = j0; i <= j1; i++) {
+        const d = (i - c.pc) * this.cw, w = d < 0 ? 0.5 * c.hp : 1.17 * c.hp;
+        if (d > -w && d < w) this.h[i] += amp * (1 - Math.abs(d) / w);
+      }
+      const drop = dp * c.head * 3 / (4 * c.hw);
+      const i0 = Math.max(0, Math.floor(c.dc - c.hw / this.cw)), i1 = Math.min(this.n - 1, Math.ceil(c.dc + c.hw / this.cw));
+      for (let i = i0; i <= i1; i++) {
+        const t = (i - c.dc) * this.cw / c.hw;
+        if (t > -1 && t < 1) this.h[i] -= drop * (1 - t * t);
+      }
     }
 
     // a ball too big for the one under it: the small one is crushed and both turn into a mound
@@ -649,14 +725,17 @@
       t.gone = true;
     }
 
-    // hit by a snowball: the whole stack turns into one plain snowball that drops from the head onto the snow, with a burst of crumbs
-    burstMan(m, vx) {
-      const g = this.manGeom(m), base = m.balls[0], top = g[g.length - 1];
-      const r = base.r * 0.75;
-      const ball = this.makeBall(m.x, top.y, Math.PI * r * r, 1);
-      ball.vx = vx * 0.12;
-      ball.noSplat = true; // it does not burst when it lands
-      this.burst(m.x, g[0].y, base.r * 0.85, 50, Math.max(4 * this.k, base.r * 0.16)); // crumbs burst from where the body was
+    // hit by a snowball: the head is left as a plain snowball that drops straight down onto the snow and stays there;
+    // the body, and the ball that hit it, burst into crumbs
+    burstMan(m, vx, hitter) {
+      const g = this.manGeom(m), base = g[0], top = g[g.length - 1];
+      const ball = this.makeBall(top.x, top.y, Math.PI * top.r * top.r, 1);
+      ball.vx = vx * 0.03;
+      ball.vy = 200 * this.k; // the stack gives way under it
+      ball.noSplat = true;    // it does not burst when it lands
+      ball.stuck = true;      // and it stays where it lands
+      this.spray(base.x, base.y, base.r);
+      if (hitter) this.spray(hitter.x, hitter.y, hitter.r);
       m.alive = false;
       m.press = null;
       if (this.pressing === m) this.pressing = null;
@@ -712,18 +791,29 @@
       }
     }
 
+    // one crumb of snow: an irregular chunk that flies, falls and melts where it lands
+    crumb(x, y, vx, vy, s, slow) {
+      const pts = [];
+      const corners = 7 + Math.floor(Math.random() * 3);
+      for (let j = 0; j < corners; j++) pts.push([rand(0.68, 1), (j / corners) * TAU + rand(-0.2, 0.2)]);
+      this.debris.push({ x, y, vx, vy, s, pts, rot: rand(0, TAU), vr: rand(-9, 9), life: slow ? rand(0.28, 0.42) : rand(0.3, 0.55), slow: !!slow });
+    }
+
+    // crumbs in all directions (a ball scooped out of the snow, one that bursts on landing)
     burst(x, y, radius, count, size) {
       for (let i = 0; i < count && this.debris.length < 280; i++) {
         const a = rand(0, TAU), speed = rand(0.25, 1) * (170 + radius * 7) * this.k;
-        const s = rand(0.45, 1) * size;
-        const pts = [];
-        const corners = 5 + Math.floor(Math.random() * 3);
-        for (let j = 0; j < corners; j++) pts.push([rand(0.55, 1), (j / corners) * TAU + rand(-0.25, 0.25)]);
-        this.debris.push({
-          x: x + rand(-1, 1) * radius * 0.6, y: y + rand(-1, 1) * radius * 0.6,
-          vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - 130 * this.k,
-          s, pts, rot: rand(0, TAU), vr: rand(-9, 9), life: rand(0.3, 0.55),
-        });
+        this.crumb(x + rand(-1, 1) * radius * 0.6, y + rand(-1, 1) * radius * 0.6, Math.cos(a) * speed, Math.sin(a) * speed - 130 * this.k, rand(0.45, 1) * size, false);
+      }
+    }
+
+    // a snowman knocked down: the snow it stood on sprays out sideways in both directions and hangs in the air for a moment
+    spray(x, y, radius) {
+      const k = this.k, count = Math.max(8, Math.round(Math.PI * radius * radius / (95 * k * k))), size = Math.max(3.2 * k, radius * 0.14);
+      for (let i = 0; i < count && this.debris.length < 280; i++) {
+        const dir = Math.random() < 0.5 ? -1 : 1, vx = dir * rand(0.35, 1) * (300 + radius * 9) * k;
+        const a0 = rand(0, TAU), r0 = radius * 0.95 * Math.sqrt(Math.random());
+        this.crumb(x + Math.cos(a0) * r0, y + Math.sin(a0) * r0, vx, rand(-0.35, 0.15) * Math.abs(vx) - 40 * k, rand(0.45, 1) * size, true);
       }
     }
 
@@ -743,7 +833,7 @@
         }
       }
       const sy = this.surfaceY(x);
-      if (sy !== Infinity && y >= sy - 5 && y <= this.groundY + 2) return { type: 'snow' };
+      if (sy !== Infinity && y >= sy - 5 && y <= this.edgeY(x) + 2) return { type: 'snow' };
       return null;
     }
 
@@ -886,7 +976,7 @@
         let done = false;
         if (f.y > r.top) {
           const ci = Math.floor((f.x - r.left) / this.cw);
-          if (ci >= 0 && ci < this.n && f.y >= this.groundY - this.h[ci]) {
+          if (ci >= 0 && ci < this.n && f.y >= this.edgeY(r.left + (ci + 0.5) * this.cw) - this.h[ci]) {
             this.pending.push({ c: ci, area: 90 * k * k * rand(0.7, 1.3), sigma: 22 * k });
             done = true;
           }
@@ -916,13 +1006,15 @@
       {
         const { h, n, endCols: e, tmp } = this;
         tmp.set(h);
+        const packed = this.packed;
         for (let i = e + 1; i < n - 1 - e; i++) {
+          if (packed[i]) continue;
           const c = tmp[i - 1] - 2 * tmp[i] + tmp[i + 1];
           if (c > 1 || c < -1) h[i] = tmp[i] + c * 0.1;
         }
       }
 
-      // 4) snowmen follow the snow surface under them; a collapsing one stays put and returns its snow to the layer bit by bit
+      // 4) snowmen follow the snow surface under them; a collapsing one stays put while its mound forms
       for (const m of this.men) {
         m.fadeT += dt;
         for (const b of m.balls) if (b.from) { b.t += dt; if (b.t >= SETTLE) b.from = null; }
@@ -932,14 +1024,16 @@
         }
         const c = m.collapsing;
         if (c) {
-          const step = Math.min(c.left, c.total * dt / 0.3);
-          const sb = Math.min(c.broad, step), sp = step - sb; // split between the wide mound and the peak
-          const col = (m.x - r.left) / this.cw - 0.5;
-          if (sb > 0) this.pile(col, sb, c.sb);
-          if (sp > 0) this.pile(col, sp, c.sp);
-          c.broad -= sb; c.peak -= sp; c.left -= step;
-          m.sink = 1 - c.left / c.total;
-          if (c.left <= 0.01) { m.alive = false; m.collapsing = null; }
+          const first = c.t === 0;
+          c.t += dt;
+          // the mound is 80% there on the first frame and complete on the second; the head is swallowed with it
+          const fd = first ? 0.8 : 1;
+          if (fd > c.fd) { this.mound(c, fd); c.fd = fd; }
+          c.sink = first ? 0.36 : 1;
+          // then the head's snow gathers into a small peak beside the mound, quickly at first and then more slowly
+          const u = clamp((c.t - PEAK_DELAY) / PEAK_TIME, 0, 1), p = 0.85 * Math.sin(u * Math.PI / 2) + 0.15 * u;
+          if (p > c.p) { this.peak(c, p - c.p); c.p = p; }
+          if (c.p >= 1 && c.t > PEAK_DELAY + PEAK_TIME) { m.alive = false; m.collapsing = null; }
         }
         const pr = m.press;
         if (pr) { // pressing the head down: the squash follows the pointer; after release it eases back
@@ -969,7 +1063,7 @@
           this.touch(held, held.x - px);
           const hit = this.hitStack(held, Math.hypot(held.vx, held.vy));
           if (hit && hit.type === 'burst') {
-            this.burstMan(hit.man, held.vx);
+            this.burstMan(hit.man, held.vx, held);
             this.killBall(held);
             this.held = null;
             this.applyCursor();
@@ -994,7 +1088,7 @@
           const hit = this.hitStack(ball, speed);
           if (hit) {
             if (hit.type === 'stack') { if (this.tryStack(ball, speed)) { dead = true; break; } }
-            else if (hit.type === 'burst' && speed > 90) { this.burstMan(hit.man, ball.vx); dead = true; break; }
+            else if (hit.type === 'burst' && speed > 90) { this.burstMan(hit.man, ball.vx, ball); dead = true; break; }
             else { // too slow to knock it down: just blocked
               const p = this.manGeom(hit.man)[hit.index];
               const dx = ball.x - p.x, dy = ball.y - p.y, d = Math.hypot(dx, dy) || 1, over = p.r * 0.96 + ball.r * 0.8 - d;
@@ -1005,7 +1099,10 @@
               }
             }
           }
-          const ry = this.restY(ball.x, ball.r);
+          const sy = this.surfaceY(ball.x);
+          const ry = ball.stuck // the ball a snowman's head turned into rests barely sunk into the snow
+            ? (sy === Infinity ? Infinity : Math.min(this.clearY(ball.x, ball.r), sy - ball.r + Math.min(0.12 * ball.r, this.edgeY(ball.x) - sy)))
+            : this.restY(ball.x, ball.r);
           if (ry === Infinity) ball.contact = false; // rolled off either end: no snow surface to rest on
           const hug = ball.contact && ball.vy > -60 ? ball.r * 0.6 : 0; // a rolling ball stays on the snow instead of being bounced off small steps
           if (ry !== Infinity && ball.y + hug >= ry) {
@@ -1014,11 +1111,12 @@
               dead = true;
               break;
             }
+            ball.air = 0;
+            if (ball.stuck) { ball.vx = 0; ball.vy = 0; ball.contact = true; ball.y = ry; continue; } // ... and stays where it lands
             const a = this.surfaceY(ball.x - 3), b = this.surfaceY(ball.x + 3);
-            const slope = a === Infinity || b === Infinity ? 0 : clamp((b - a) / 6, -1, 1); // > 0: lower on the right
+            const slope = a === Infinity ? -1 : b === Infinity ? 1 : clamp((b - a) / 6, -1, 1); // > 0: lower on the right; past an end the snow drops away
             ball.vx += G * slope * sdt * 0.5;
             ball.vy = 0; // while touching the snow the height is set by the surface alone (see touch): the pit it digs cannot launch it
-            ball.air = 0;
             this.touch(ball, ball.vx * sdt);
           }
         }
@@ -1037,10 +1135,12 @@
       if (this.balls.some((b) => b.gone)) this.balls = this.balls.filter((b) => !b.gone);
       if (this.men.some((m) => !m.alive)) this.men = this.men.filter((m) => m.alive);
 
-      // 8) crumbs
+      // 8) crumbs; the ones a collapsing snowman throws slow down quickly in the air and then drift down
+      const drag = Math.exp(-13 * dt);
       for (let i = this.debris.length - 1; i >= 0; i--) {
         const q = this.debris[i];
         q.vy += G * 0.55 * dt;
+        if (q.slow) { q.vx *= drag; q.vy *= drag; }
         q.x += q.vx * dt;
         q.y += q.vy * dt;
         q.rot += q.vr * dt;
@@ -1060,13 +1160,18 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
       // the canvas sits above the input box, so the box's face is clipped out by hand: a sinking snowman or a ball resting on the snow is never drawn in front of it
-      const r = this.rect, base = this.groundY;
+      const r = this.rect, base = this.groundY, R = this.radius;
       ctx.save();
       ctx.beginPath();
-      ctx.rect(0, 0, W, base);
-      ctx.rect(0, base, r.left, H - base);
-      ctx.rect(r.right, base, W - r.right, H - base);
-      ctx.clip();
+      ctx.rect(0, 0, W, H);
+      // the input box itself, with its rounded corners, is cut out: nothing is ever drawn in front of its face, and the empty space round a corner is not cut
+      ctx.moveTo(r.left + R, base);
+      ctx.arcTo(r.right, base, r.right, r.bottom, R);
+      ctx.arcTo(r.right, r.bottom, r.left, r.bottom, R);
+      ctx.arcTo(r.left, r.bottom, r.left, base, R);
+      ctx.arcTo(r.left, base, r.right, base, R);
+      ctx.closePath();
+      ctx.clip('evenodd');
       for (const m of this.men) if (m.alive && m.y != null) this.drawMan(m);
       this.drawLayer();
       for (const m of this.men) if (m.alive && m.collapsing && m.y != null) this.drawRemnants(m);
@@ -1096,31 +1201,90 @@
       for (const g of grain) ctx.fillRect(x + g[0] * r - g[2] / 2, y + g[1] * r - g[2] / 2, g[2], g[2]);
     }
 
+    // a collapsing snowman: the lower balls have already melted into the mound; for one more frame the head, with its scarf, is still sinking into it
+    drawSinkingHead(m) {
+      const c = m.collapsing;
+      if (!c || c.sink >= 1) return;
+      const { ctx } = this;
+      const g = this.manGeom(m), top = g[g.length - 1];
+      ctx.save();
+      ctx.translate(0, c.sink * c.h);
+      this.snowDisc(top.x, top.y, top.r, BALL_GRAIN, true);
+      if (m.scarf) this.drawScarf(top, m.nose, 1);
+      ctx.restore();
+    }
+
+    // scarf: a band round the neck with a tail hanging down the side away from the face
+    drawScarf(top, d, alpha) {
+      if (alpha <= 0) return;
+      const { ctx, col } = this;
+      const rh = top.r, neckY = top.y + rh * 0.78, side = -d;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = col.scarf;
+      ctx.beginPath();
+      ctx.ellipse(top.x, neckY, rh * 0.9, rh * 0.26, 0, 0, TAU);
+      ctx.fill();
+      ctx.save();
+      ctx.translate(top.x + side * rh * 0.42, neckY + rh * 0.06);
+      ctx.rotate(side * 0.2);
+      roundedRect(ctx, -rh * 0.24, 0, rh * 0.48, rh * 1.2, rh * 0.14);
+      ctx.fill();
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    }
+
+    // face: two small black dots (close together, capped size) and a round-tipped carrot nose (thick end at the middle of the face, tip pointing outward and slightly up)
+    drawFace(top, d, alpha) {
+      if (alpha <= 0) return;
+      const { ctx, col } = this;
+      const rh = top.r, k = this.k;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = col.face;
+      const er = Math.max(0.9, Math.min(0.11 * rh, 2.8 * k)), ex = 0.34 * rh, ey = top.y - 0.19 * rh;
+      ctx.beginPath(); ctx.arc(top.x - ex + d * 0.06 * rh, ey, er, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(top.x + ex + d * 0.06 * rh, ey, er, 0, TAU); ctx.fill();
+      const len = Math.min(1.1 * rh, 22 * k), th = Math.min(0.26 * rh, 6 * k);
+      const ny = top.y + 0.13 * rh, x0 = top.x + d * 0.1 * rh, tipY = ny - rh * 0.1;
+      ctx.fillStyle = col.nose;
+      ctx.beginPath();
+      ctx.moveTo(x0, ny - th / 2);
+      ctx.quadraticCurveTo(x0 + d * len * 0.5, ny - th * 0.52, x0 + d * (len - th * 0.45), tipY - th * 0.22);
+      ctx.quadraticCurveTo(x0 + d * (len + th * 0.05), tipY, x0 + d * (len - th * 0.45), tipY + th * 0.22);
+      ctx.quadraticCurveTo(x0 + d * len * 0.5, ny + th * 0.3, x0, ny + th / 2);
+      ctx.quadraticCurveTo(x0 - d * th * 0.4, ny, x0, ny - th / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
     drawMan(m) {
+      if (m.collapsing) { this.drawSinkingHead(m); return; }
       const { ctx, col } = this;
       const g = this.manGeom(m), last = g.length - 1;
       const d = m.nose, k = this.k;
       // face, arms and scarf do not pop in: they fade in once the ball has slid into place; when a tier is added the old ones fade out and the new ones fade in
       const a = clamp((m.fadeT - 0.08) / 0.22, 0, 1), prev = a < 1 ? m.prev : null;
       // two tiers: the arms grow from the bottom ball; three tiers: from the middle ball (the one with the red scarf in the original is a three-tier snowman)
-      const armBall = g[g.length > 2 ? 1 : 0];
+      const three = g.length > 2, armBall = g[three ? 1 : 0];
       const pr = m.press;
-      const sink = m.sink || 0; // collapsing into a mound: the snowman sinks into it
       ctx.save();
-      const squash = pr ? Math.min(0.5, pr.shown / pr.h0 * 0.9) : 0; // head pressed down: the stack is squashed (the balls themselves are rigid)
-      ctx.translate(m.x, m.y + Math.min(1, sink * 1.6) * (m.y - (g[last].y - g[last].r))); // fully sunk after about 0.19 s
+      const squash = pr ? Math.min(0.5, pr.shown / pr.h0 * 0.9) : 0; // head pressed down: the stack is squashed
+      ctx.translate(m.x, m.y);
       ctx.scale(1 + squash * 0.6, 1 - squash);
       ctx.translate(-m.x, -m.y);
 
-      // twig arms: short, raised about 40°, with three little fingers
-      const arms = (ball, alpha) => {
+      for (const p of g) this.snowDisc(p.x, p.y, p.r, BALL_GRAIN, true);
+
+      // twig arms: short, raised about 40°, with three little fingers. They start a little way inside the ball and sit on its upper half:
+      // about level with its middle on a two-tier snowman, just under the scarf on a three-tier one
+      const arms = (ball, alpha, upper) => {
         if (alpha <= 0) return;
         const rb = ball.r, armLen = clamp(0.5 * rb, 11 * k, 22 * k);
-        const ax = 0.96 * rb, ay = ball.y - 0.22 * rb;
+        const ax = 0.86 * rb, ay = ball.y - (upper ? 0.48 : 0.1) * rb;
         const bx = ax + Math.cos(0.68) * armLen, by = ay - Math.sin(0.68) * armLen;
         ctx.globalAlpha = alpha;
         ctx.strokeStyle = col.twig;
-        ctx.lineWidth = Math.max(1.6, Math.min(0.1 * rb, 3 * k));
+        ctx.lineWidth = Math.max(1.5, Math.min(0.065 * rb, 2.4 * k));
         ctx.lineCap = 'round';
         ctx.beginPath();
         for (const s of [-1, 1]) {
@@ -1129,115 +1293,84 @@
           ctx.lineTo(ball.x + s * bx, by);
           for (const off of [-0.75, 0, 0.75]) {
             ctx.moveTo(ball.x + s * bx, by);
-            ctx.lineTo(ball.x + s * bx + Math.cos(ang + off) * 0.4 * armLen, by + Math.sin(ang + off) * 0.4 * armLen);
+            ctx.lineTo(ball.x + s * bx + Math.cos(ang + off) * 0.26 * armLen, by + Math.sin(ang + off) * 0.26 * armLen);
           }
         }
         ctx.stroke();
         ctx.globalAlpha = 1;
       };
-      if (prev) arms(g[prev.arm], 1 - a);
-      arms(armBall, a);
+      if (prev) arms(g[prev.arm], 1 - a, false);
+      arms(armBall, a, three);
 
-      for (const p of g) this.snowDisc(p.x, p.y, p.r, BALL_GRAIN, true);
-
-      // scarf
-      const scarf = (top, alpha) => {
-        if (alpha <= 0) return;
-        const rh = top.r, neckY = top.y + rh * 0.78, side = -d;
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = col.scarf;
-        ctx.beginPath();
-        ctx.ellipse(top.x, neckY, rh * 0.9, rh * 0.26, 0, 0, TAU);
-        ctx.fill();
-        ctx.save();
-        ctx.translate(top.x + side * rh * 0.42, neckY + rh * 0.06);
-        ctx.rotate(side * 0.2);
-        roundedRect(ctx, -rh * 0.24, 0, rh * 0.48, rh * 1.2, rh * 0.14);
-        ctx.fill();
-        ctx.restore();
-        ctx.globalAlpha = 1;
-      };
-      if (m.scarf) { if (prev) scarf(g[prev.top], 1 - a); scarf(g[last], a); }
-
-      // face: two small black dots (close together, capped size) and a round-tipped carrot nose (thick end at the middle of the face, tip pointing outward and slightly up)
-      const face = (top, alpha) => {
-        if (alpha <= 0) return;
-        const rh = top.r;
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = col.face;
-        const er = Math.max(0.9, Math.min(0.11 * rh, 2.8 * k)), ex = 0.34 * rh, ey = top.y - 0.19 * rh;
-        ctx.beginPath(); ctx.arc(top.x - ex + d * 0.06 * rh, ey, er, 0, TAU); ctx.fill();
-        ctx.beginPath(); ctx.arc(top.x + ex + d * 0.06 * rh, ey, er, 0, TAU); ctx.fill();
-        const len = Math.min(1.1 * rh, 22 * k), th = Math.min(0.26 * rh, 6 * k);
-        const ny = top.y + 0.13 * rh, x0 = top.x + d * 0.1 * rh, tipY = ny - rh * 0.1;
-        ctx.fillStyle = col.nose;
-        ctx.beginPath();
-        ctx.moveTo(x0, ny - th / 2);
-        ctx.quadraticCurveTo(x0 + d * len * 0.5, ny - th * 0.52, x0 + d * (len - th * 0.45), tipY - th * 0.22);
-        ctx.quadraticCurveTo(x0 + d * (len + th * 0.05), tipY, x0 + d * (len - th * 0.45), tipY + th * 0.22);
-        ctx.quadraticCurveTo(x0 + d * len * 0.5, ny + th * 0.3, x0, ny + th / 2);
-        ctx.quadraticCurveTo(x0 - d * th * 0.4, ny, x0, ny - th / 2);
-        ctx.closePath();
-        ctx.fill();
-        ctx.globalAlpha = 1;
-      };
-      if (prev) face(g[prev.top], 1 - a);
-      face(g[last], a);
+      if (m.scarf) { if (prev) this.drawScarf(g[prev.top], d, 1 - a); this.drawScarf(g[last], d, a); }
+      if (prev) this.drawFace(g[prev.top], d, 1 - a);
+      this.drawFace(g[last], d, a);
       ctx.restore();
     }
 
-    // scarf and arms left on the mound when a snowman collapses: they lie along its slopes for a moment, then fade out
+    // what a collapsed snowman leaves on its mound for a moment: the two arms lie at the mound's feet and the scarf comes to rest
+    // on the slope it was facing; all of it is gone within a few frames
     drawRemnants(m) {
+      const c = m.collapsing;
+      if (!c) return;
       const { ctx, col } = this;
-      const s = m.sink || 0, alpha = clamp(1 - (s - 0.4) / 0.3, 0, 1);
-      if (alpha <= 0) return;
-      const g = this.manGeom(m), top = g[g.length - 1], armBall = g[g.length > 2 ? 1 : 0], k = this.k, d = m.nose;
-      const slopeAt = (x) => (this.surfaceY(x + 3) - this.surfaceY(x - 3)) / 6;
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      if (m.scarf) {
-        const rh = top.r, x = m.x - d * rh * 2.4, y = this.surfaceY(x) - rh * 0.2;
+      const g = this.manGeom(m), top = g[g.length - 1], r0 = g[0].r, rh = top.r, d = m.nose, k = this.k;
+      const t = c.t;
+      const armA = clamp(1 - (t - 2.5 * SINK_TIME) / (1.5 * SINK_TIME), 0, 1);
+      if (armA > 0) {
+        const len = clamp(0.5 * r0, 9 * k, 20 * k);
         ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(Math.atan(slopeAt(x)) + d * 0.5);
+        ctx.globalAlpha = armA;
+        ctx.strokeStyle = col.twig;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(1.5, Math.min(0.065 * r0, 2.4 * k));
+        ctx.beginPath();
+        for (const sd of [-1, 1]) {
+          const x0 = m.x + sd * 1.2 * r0, y0 = this.surfaceY(x0) - 1.5 * k;
+          const x1 = x0 + sd * len * 0.8, y1 = this.surfaceY(x1) - 1.5 * k;
+          if (!isFinite(y0) || !isFinite(y1)) continue; // the mound reaches past the end of the input box
+          const ang = Math.atan2(y1 - y0, x1 - x0);
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x1, y1);
+          for (const off of [-0.75, 0, 0.75]) {
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x1 + Math.cos(ang + off) * 0.26 * len, y1 + Math.sin(ang + off) * 0.26 * len);
+          }
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+      const scA = c.sink < 1 ? 0 : clamp(1 - (t - 2.5 * SINK_TIME) / (2 * SINK_TIME), 0, 1);
+      if (m.scarf && scA > 0) {
+        const slide = (t - SINK_TIME) / SINK_TIME * 3 * k; // it slips a little further down the slope each frame
+        const x = m.x + d * (0.9 * rh + slide), yTop = this.surfaceY(x);
+        if (!isFinite(yTop)) return;
+        const y = yTop + 0.45 * Math.max(0, m.y - yTop);
+        ctx.save();
+        ctx.globalAlpha = scA;
         ctx.fillStyle = col.scarf;
-        roundedRect(ctx, -rh * 0.9, -rh * 0.26, rh * 1.8, rh * 0.52, rh * 0.2);
+        ctx.translate(x, y);
+        ctx.rotate(d * 0.25);
+        roundedRect(ctx, -rh, -rh * 0.26, rh * 2, rh * 0.52, rh * 0.2);
         ctx.fill();
-        roundedRect(ctx, d * rh * 0.1, 0, rh * 0.46, rh * 1.05, rh * 0.14);
+        roundedRect(ctx, d * rh * 0.5 - rh * 0.25, 0, rh * 0.5, rh * 1.5, rh * 0.14);
         ctx.fill();
         ctx.restore();
       }
-      ctx.strokeStyle = col.twig;
-      ctx.lineCap = 'round';
-      for (const sd of [-1, 1]) {
-        const rb = armBall.r, len = clamp(0.5 * rb, 11 * k, 22 * k) * 1.2;
-        const x = m.x + sd * rb * 1.7, y = this.surfaceY(x) - 4 * k, ang = Math.atan(slopeAt(x));
-        const ex = x + Math.cos(ang) * len * 0.5, ey = y + Math.sin(ang) * len * 0.5;
-        ctx.lineWidth = Math.max(1.6, Math.min(0.1 * rb, 3 * k));
-        ctx.beginPath();
-        ctx.moveTo(x - Math.cos(ang) * len * 0.5, y - Math.sin(ang) * len * 0.5);
-        ctx.lineTo(ex, ey);
-        for (const off of [-0.75, 0, 0.75]) {
-          ctx.moveTo(ex, ey);
-          ctx.lineTo(ex + Math.cos(ang + off) * len * 0.3, ey + Math.sin(ang + off) * len * 0.3);
-        }
-        ctx.stroke();
-      }
-      ctx.restore();
     }
 
     drawLayer() {
       const { ctx, h, n, cw, rect, col, dpr } = this;
-      const base = this.groundY;
-      const cr = 4 * this.k; // small rounded bottom corners
+      const iL = this.iL, iR = this.iR;
       ctx.beginPath();
-      ctx.moveTo(rect.left + cr, base);
-      ctx.quadraticCurveTo(rect.left, base, rect.left, base - cr);
-      for (let i = 0; i < n; i++) {
-        ctx.lineTo(rect.left + (i + 0.5) * cw, base - (h[i] > 0.3 ? h[i] - 0.3 : 0));
+      // along the bottom: the flat part of the top edge, from where the left corner starts to where the right one begins
+      ctx.moveTo(rect.left + this.radius, this.groundY);
+      for (let i = iL; i <= iR; i++) ctx.lineTo(rect.left + (i + 0.5) * cw, this.groundY);
+      ctx.lineTo(rect.right - this.radius, this.groundY);
+      // and back along the snow surface
+      for (let i = iR; i >= iL; i--) {
+        ctx.lineTo(rect.left + (i + 0.5) * cw, this.groundY - (h[i] > 0.3 ? h[i] - 0.3 : 0));
       }
-      ctx.lineTo(rect.right, base - cr);
-      ctx.quadraticCurveTo(rect.right, base, rect.right - cr, base);
       ctx.closePath();
       ctx.save();
       ctx.shadowColor = col.shadow;
@@ -1255,7 +1388,7 @@
       for (const g of this.grain) {
         const x = rect.left + g.x * rect.width;
         const sy = this.surfaceY(x);
-        const depth = base - sy;
+        const depth = this.edgeY(x) - sy;
         if (depth < 4) continue;
         ctx.fillRect(x, sy + 2 + g.d * (depth - 3.5), g.s, g.s);
       }

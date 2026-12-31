@@ -47,4 +47,4 @@ wow-composer/
 
 ## Credits
 
-Special thanks to **MiniMax M4**: all of the code, shape measurements, browser self-tests and documentation for the `christmas` easter egg were produced by MiniMax M4 in a single conversation with the author.
+Special thanks to **MiniMax M4**: all of the code, shape measurements, browser self-tests and documentation for the `christmas` style were produced by MiniMax M4 in a single conversation with the author.
