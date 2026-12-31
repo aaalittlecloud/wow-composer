@@ -8,8 +8,6 @@ A collection of special input-box styles. Each style is a standalone page: open 
 | --- | --- | --- |
 | Christmas · Let it snow | [`christmas/`](christmas/) | Snow piles up on the top edge of the input box; scoop it, roll snowballs, stack snowmen |
 
-![Christmas · Let it snow](christmas/preview.png)
-
 ## How to run
 
 Open the directory and double-click `index.html`, or serve the whole repository from any static server and open `<directory>/index.html`.
