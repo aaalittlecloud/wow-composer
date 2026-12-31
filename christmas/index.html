@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>下雪的输入框 · Let it snow</title>
+<title>Let it snow — a snowy input box</title>
 <style>
   :root {
     --bg: #f4f3ee;
@@ -13,7 +13,7 @@
     --box: #ffffff;
     --line: #dcdad1;
     --line-strong: #c6c3b7;
-    /* 雪的颜色：页面可用同名 CSS 变量覆盖 */
+    /* Snow colors: override these CSS variables on the page */
     --snow: #ffffff;
     --snow-grain: rgba(20, 40, 80, .085);
     --snow-shadow: rgba(60, 90, 140, .28);
@@ -62,7 +62,7 @@
     padding: 18vh 16px 0;
   }
 
-  /* 问候语 */
+  /* Greeting */
   .greeting {
     display: flex;
     align-items: center;
@@ -75,7 +75,7 @@
   }
   .greeting .cloud { flex: none; width: 1.05em; height: 1.05em; color: #d97757; }
 
-  /* 输入框 */
+  /* Input box */
   .composer {
     width: 100%;
     max-width: 760px;
@@ -146,31 +146,32 @@
 
 <script>
 /*
- * SnowBox —— 让任意一个输入框「下雪」（Claude 聊天主页 "Let it snow" 彩蛋的复刻）。
+ * SnowBox — makes any input box snow (a re-creation of the "Let it snow" easter egg on Claude's chat home page).
  *
  *   const snow = SnowBox.mount(document.querySelector('.composer'));
  *   snow.destroy();
  *
- * 行为：
- *   1. 一开始输入框顶沿什么都没有；雪花飘落，慢慢堆出一层雪。
- *   2. 在积雪上按住：团出一个雪球；贴着雪面拖动，雪球把滚过的雪吃掉、越滚越大。
- *   3. 松手按光标速度抛出；雪球砸在雪上会炸成一堆雪并溅出雪屑。
- *   4. 把小雪球叠到大雪球（或雪人）顶上，自动变成雪人：最多叠三层。球太大放不稳、或叠到第四层（不论大小），
- *      都会直接坍塌成雪堆，并溅出一点点雪屑。
- *   5. 雪球撞到雪人：整摞塌成一个雪球，从头顶落回雪面，并炸出一片雪屑；按住雪人的头往下压，压够了会坍塌成雪堆。
- *   6. 雪球滚出输入框两端会掉下去；被滚光的雪会慢慢重新堆起来。雪人塌了不会自己长回来。
+ * Behaviour:
+ *   1. The top edge of the input box starts bare; snowflakes fall and slowly build a layer of snow.
+ *   2. Press on the snow to scoop a snowball; drag it along the surface and it eats the snow it rolls over and grows.
+ *   3. Release to throw it with the cursor's velocity; a ball that lands on the snow bursts into a mound and sprays crumbs.
+ *   4. Drop a small snowball on top of a big one (or a snowman) and it becomes a snowman: up to three tiers. A ball that
+ *      is too big to sit, or a fourth tier (of any size), collapses the stack into a mound with a few crumbs.
+ *   5. A snowball hitting a snowman turns the whole stack into one snowball that drops back onto the snow and sprays
+ *      crumbs; pressing a snowman's head and pushing down collapses it into a mound.
+ *   6. Snowballs that roll off either end of the input box fall; cleared snow slowly builds back up. Snowmen do not grow back.
  *
- * 尺寸全部按「输入框宽度 ÷ 1045」缩放，1045 是原版录屏里输入框的像素宽度。
+ * All sizes scale with "input box width / 1045"; 1045 is the pixel width of the input box in the original demo video.
  *
- * 选项（都可省略）：
- *   snowfall  降雪强度倍率，默认 1
- *   prewarm   初始已有积雪比例 0~1，默认 0（从零开始）
- *   zIndex    画布层级，默认 60
+ * Options (all optional):
+ *   snowfall  snowfall intensity multiplier, default 1
+ *   prewarm   fraction of snow already present at start, 0–1, default 0 (start bare)
+ *   zIndex    canvas z-index, default 60
  *
- * 颜色通过 CSS 变量覆盖：--snow / --snow-grain / --snow-shadow / --snow-edge /
+ * Colors are overridden with CSS variables: --snow / --snow-grain / --snow-shadow / --snow-edge /
  * --snow-flake / --snow-flake-dim / --snow-flake-edge / --snow-face / --snow-twig / --snow-shade /
- * --snow-nose / --snow-scarf。
- * 开启「减少动态效果」时只保留静态场景，不飘雪、不自动回雪。
+ * --snow-nose / --snow-scarf.
+ * With "reduce motion" enabled only the static scene is shown: no falling snow, no snow build-up.
  */
 (() => {
   'use strict';
@@ -180,14 +181,14 @@
   const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 
   const REF_WIDTH = 1045;
-  const LAYER = 22;             // 雪层厚度
-  const END_RADIUS = 12;        // 雪层两端的圆角
-  const MAX_SLOPE = 1.0;        // 休止角正切：雪堆超过这个坡度会塌
-  const SPLAT_SPEED = 520;      // 落地速度超过它，雪球会炸开
-  const ROLL_EFFICIENCY = 0.3;  // 滚过积雪时，吃掉的雪有多少变成雪球的体积
-  const MAX_TIERS = 3;          // 雪人最多三层
+  const LAYER = 22;             // snow layer thickness
+  const END_RADIUS = 12;        // corner radius at both ends of the layer
+  const MAX_SLOPE = 1.0;        // tangent of the angle of repose: steeper snow slumps
+  const SPLAT_SPEED = 520;      // landing speed above which a snowball bursts
+  const ROLL_EFFICIENCY = 0.3;  // share of the snow rolled over that becomes ball volume
+  const MAX_TIERS = 3;          // a snowman has at most three tiers
   const MAX_BALLS = 16;
-  const SETTLE = 0.22;          // 雪球叠到雪人上时滑到位所需的时间（秒）
+  const SETTLE = 0.22;          // seconds a ball takes to slide into place on a snowman
 
   function makeNoise() {
     const table = new Float32Array(256);
@@ -199,7 +200,7 @@
     };
   }
 
-  // 单位圆内的随机点，用来画雪面的颗粒
+  // random points in the unit disc, used for the grain on the snow
   function makeGrain(count) {
     const pts = [];
     for (let i = 0; i < count; i++) {
@@ -230,23 +231,23 @@
       this.noise = makeNoise();
       this.rect = { left: 0, right: 0, top: 0, bottom: 0, width: 0, visible: false };
       this.lastLeft = 0;
-      this.k = 1;          // 尺寸缩放 = 输入框宽度 / REF_WIDTH
-      this.cw = 2;         // 雪层高度场的列宽
+      this.k = 1;          // size scale = input box width / REF_WIDTH
+      this.cw = 2;         // column width of the snow height field
       this.n = 0;
       this.endCols = 0;
-      this.h = null;       // 每列积雪厚度
-      this.cap = null;     // 每列的「长满」厚度
+      this.h = null;       // snow depth per column
+      this.cap = null;     // full depth per column
       this.tmp = null;
       this.flakes = [];
-      this.pending = [];  // 刚落下、还没化进雪层的雪
-      this.balls = [];     // 松散的雪球
-      this.men = [];       // 雪人（2~3 个球叠成一摞）
+      this.pending = [];  // snow that just landed and has not melted into the layer yet
+      this.balls = [];     // loose snowballs
+      this.men = [];       // snowmen (a stack of 2–3 balls)
       this.debris = [];
       this.grain = [];
       this.stackId = 0;
       this.ptr = { x: -999, y: -999, over: false, hist: [] };
       this.held = null;
-      this.pressing = null; // 正被按着头往下压的雪人
+      this.pressing = null; // snowman whose head is being pressed down
       this.pressId = 0;
       this.time = 0;
       this.shown = false;
@@ -272,7 +273,7 @@
     get groundY() { return this.rect.top + 1; }
     get gravity() { return clamp(4700 * this.k, 2200, 4200); }
 
-    /* ---------- 生命周期 ---------- */
+    /* ---------- lifecycle ---------- */
 
     bind() {
       const on = (target, type, fn, opts) => {
@@ -292,7 +293,7 @@
         this.ro = new ResizeObserver(() => this.readStyle());
         this.ro.observe(this.box);
       }
-      if (window.matchMedia) { // 系统深浅色切换时重新读取雪的颜色
+      if (window.matchMedia) { // re-read the snow colors when the system theme changes
         const scheme = matchMedia('(prefers-color-scheme: dark)');
         if (scheme.addEventListener) on(scheme, 'change', () => this.readStyle());
       }
@@ -334,7 +335,7 @@
       this.canvas.height = Math.round(this.H * dpr);
     }
 
-    /* ---------- 几何 ---------- */
+    /* ---------- geometry ---------- */
 
     measure() {
       const b = this.box.getBoundingClientRect();
@@ -354,7 +355,7 @@
       }
     }
 
-    // 宽度或位置变化时重建高度场，旧积雪按横向相对位置重新采样
+    // rebuild the height field when the width or position changes; old snow is resampled by relative position
     rebuild() {
       const r = this.rect;
       const width = r.width = r.right - r.left;
@@ -367,8 +368,8 @@
       const fill = clamp(this.opt.prewarm, 0, 1);
       for (let i = 0; i < n; i++) {
         const t = (i + 0.5) / n;
-        const d = Math.min(t, 1 - t) * width;                 // 到最近一端的距离
-        const end = d < R ? Math.sqrt(1 - (1 - d / R) * (1 - d / R)) : 1; // 两端圆角
+        const d = Math.min(t, 1 - t) * width;                 // distance to the nearest end
+        const end = d < R ? Math.sqrt(1 - (1 - d / R) * (1 - d / R)) : 1; // rounded ends
         cap[i] = T * (0.93 + 0.14 * this.noise(t * width / (90 * k))) * end;
         if (old && oldN > 1) {
           const p = t * (oldN - 1), a = Math.floor(p), b = Math.min(oldN - 1, a + 1);
@@ -388,7 +389,7 @@
       for (let i = 0; i < dots; i++) this.grain.push({ x: Math.random(), d: rand(0.08, 0.95), s: rand(0.8, 1.5) });
     }
 
-    // 某一横坐标处的雪面 y；不在输入框范围内返回 Infinity
+    // y of the snow surface at an x position; Infinity outside the input box
     surfaceY(x) {
       const r = this.rect;
       if (!this.n || x < r.left || x > r.right) return Infinity;
@@ -398,9 +399,9 @@
       return this.groundY - (a + (b - a) * f);
     }
 
-    /* ---------- 雪层 ---------- */
+    /* ---------- snow layer ---------- */
 
-    // 把面积 area 的雪加到第 c 列附近（高斯分布，标准差 sigma），不超过「长满」厚度
+    // add snow of area "area" around column c (gaussian, standard deviation sigma), never above the full depth
     deposit(c, area, sigma) {
       const amp = area / (sigma * Math.sqrt(TAU));
       const reach = Math.ceil(sigma * 3);
@@ -413,7 +414,7 @@
       }
     }
 
-    // 把面积 area 的雪堆在第 c 列：高斯分布（圆顶），sigma 越小越尖
+    // pile snow of area "area" at column c: gaussian (round top); the smaller sigma, the pointier
     pile(c, area, sigma) {
       const amp = area / (sigma * Math.sqrt(TAU));
       const reach = Math.ceil(sigma * 3);
@@ -424,17 +425,17 @@
       }
     }
 
-    // 落地的雪球炸成的雪堆：抛物线形（顶部平缓、坡脚宽），半宽 1.38√面积、高 0.544√面积
+    // mound left by a snowball that bursts on landing: a parabola (flat top, wide feet), half-width 1.38√area, height 0.544√area
     pileRound(c, area) {
       const W = 1.38 * Math.sqrt(area), P = 0.544 * Math.sqrt(area), reach = Math.ceil(W / this.cw);
-      const i0 = Math.max(0, Math.floor(c - reach)), i1 = Math.min(this.n - 1, Math.ceil(c + reach)); // 列号必须是整数
+      const i0 = Math.max(0, Math.floor(c - reach)), i1 = Math.min(this.n - 1, Math.ceil(c + reach)); // column indices must be integers
       for (let i = i0; i <= i1; i++) {
         const t = (i - c) * this.cw / W;
         if (t > -1 && t < 1) this.h[i] += P * (1 - t * t);
       }
     }
 
-    // 休止角：相邻两列高差超过阈值时，高处向低处滑；两端圆角区不参与
+    // angle of repose: where two neighbouring columns differ by more than the limit, snow slides from the high one to the low one; the rounded ends are left alone
     relax() {
       const { h, n, cw, endCols: e } = this;
       const maxStep = MAX_SLOPE * cw;
@@ -452,14 +453,14 @@
           }
         }
       }
-      for (let i = 0; i < e; i++) { // 多出来的雪从两端滑落
+      for (let i = 0; i < e; i++) { // excess snow slides off both ends
         if (h[i] > this.cap[i]) h[i] = this.cap[i];
         const j = n - 1 - i;
         if (h[j] > this.cap[j]) h[j] = this.cap[j];
       }
     }
 
-    /* ---------- 雪花 ---------- */
+    /* ---------- snowflakes ---------- */
 
     flakeTarget() {
       if (this.calm) return 0;
@@ -479,7 +480,7 @@
       });
     }
 
-    /* ---------- 松散的雪球 ---------- */
+    /* ---------- loose snowballs ---------- */
 
     makeBall(x, y, area, dens) {
       const ball = { x, y, vx: 0, vy: 0, area, dens, r: 0, held: false, contact: false, air: 0, fresh: true,
@@ -496,13 +497,13 @@
     sizeBall(ball) { ball.r = Math.sqrt(ball.area / (Math.PI * ball.dens)); }
     killBall(ball) { ball.gone = true; }
 
-    // 雪球停稳时球心的高度：最多陷进雪里 0.22r；雪不够厚（或被吃光）就坐在输入框顶边上，球底不会低于顶边
+    // height of a ball's centre at rest: sunk at most 0.22r into the snow; where the snow is too thin (or eaten) it sits on the top edge of the input box, never below it
     restY(x, r) {
       const sy = this.surfaceY(x);
       return sy === Infinity ? Infinity : this.groundY - r - Math.max(0, this.groundY - sy - 0.22 * r);
     }
 
-    // 从积雪里团出一个雪球
+    // scoop a snowball out of the snow
     scoop(x) {
       const sigma = 15 * this.k, reach = Math.ceil(sigma * 3);
       const c = (x - this.rect.left) / this.cw - 0.5;
@@ -521,14 +522,14 @@
       return ball;
     }
 
-    // 雪球贴着雪面：不让它陷进去，并把它滚过的雪吃掉。moved = 这一帧横向滚过的距离
+    // a ball touching the snow: keep it from sinking in and eat the snow it rolls over. moved = horizontal distance rolled this frame
     touch(ball, moved) {
       const ry = this.restY(ball.x, ball.r);
       if (ry === Infinity || ball.y < ry) { ball.contact = false; ball.fresh = true; return false; }
-      const half = Math.max(0.9 * ball.r, 40 * this.k); // 吃雪的范围：边缘按余弦缓缓过渡，坡度不超过休止角，滚过的路不会被两侧的雪立刻填平
+      const half = Math.max(0.9 * ball.r, 40 * this.k); // reach of the bite: cosine edges keep the slope within the angle of repose, so the path is not filled in at once
       const mid = (ball.x - this.rect.left) / this.cw;
       const i0 = Math.max(0, Math.ceil(mid - half / this.cw)), i1 = Math.min(this.n - 1, Math.floor(mid + half / this.cw));
-      // 刚落下时只压一个浅坑；之后吃掉多少与横向滚过的距离成正比，原地不动不会越挖越深
+      // a ball that just landed only presses a shallow dent; after that it eats in proportion to the distance rolled, so standing still does not dig deeper
       const sweep = ball.fresh ? 1 : Math.min(1, Math.abs(moved) / this.cw);
       const depth = (ball.fresh ? 0.3 : 1.5) * ball.r * sweep;
       let taken = 0;
@@ -536,7 +537,7 @@
         const d = (i + 0.5 - mid) * this.cw;
         if (d >= half || d <= -half) continue;
         const w = 0.5 * (1 + Math.cos(Math.PI * d / half));
-        const take = Math.max(0, Math.min(this.h[i] - 1.2 * this.k, depth * w)); // 留一层薄底：滚过之后还剩一条细线
+        const take = Math.max(0, Math.min(this.h[i] - 1.2 * this.k, depth * w)); // leave a thin floor: a fine line remains after the ball has passed
         this.h[i] -= take;
         taken += take * this.cw;
       }
@@ -550,58 +551,58 @@
       return true;
     }
 
-    // 雪球砸在雪上：炸成一堆雪
+    // a snowball hits the snow: burst into a mound
     splat(ball) {
       const sy = this.surfaceY(ball.x);
       const c = (ball.x - this.rect.left) / this.cw - 0.5;
-      if (ball.dens > 1.5) this.pile(c, ball.area, Math.sqrt(ball.area) * 0.35); // 压实过的雪：尖顶
-      else this.pileRound(c, ball.area);                                         // 普通雪球：又宽又矮的圆顶堆
+      if (ball.dens > 1.5) this.pile(c, ball.area, Math.sqrt(ball.area) * 0.35); // packed snow: pointed
+      else this.pileRound(c, ball.area);                                         // ordinary snowball: a wide, low, round-topped mound
       this.burst(ball.x, sy - 2, ball.r * 0.9, 16, Math.max(4 * this.k, ball.r * 0.36));
     }
 
-    /* ---------- 雪人：把小球叠到大球上 ---------- */
+    /* ---------- snowmen: stacking a small ball on a big one ---------- */
 
     ballPart(ball, sink) { return { r: ball.r, area: ball.area, dens: ball.dens, sink: sink == null ? 0.5 : sink, from: { x: ball.x, y: ball.y }, t: 0 }; }
 
-    // 雪人里每个球的位置：底下的球半埋在雪里，上面的球一个个叠上去。
-    // 刚叠上去的球记着它原来的位置（from），在 SETTLE 秒里滑到叠好的位置，而不是瞬移过去
+    // where each ball of a snowman sits: the bottom one is half buried in the snow, the others stack on top.
+    // a ball that was just stacked remembers where it came from (from) and slides to its place in SETTLE seconds instead of teleporting
     manGeom(m) {
       const balls = [];
-      // 底下的球最多陷进雪里 0.28r；雪薄了就坐在输入框顶边上
+      // the bottom ball sinks at most 0.28r into the snow; where the snow is thin it sits on the top edge
       let y = this.groundY - m.balls[0].r - Math.max(0, this.groundY - m.y - 0.28 * m.balls[0].r);
       for (let i = 0; i < m.balls.length; i++) {
         const b = m.balls[i], r = b.r;
         let x = m.x, by = y;
         if (b.from) {
-          const p = Math.min(1, b.t / SETTLE), e = 1 - (1 - p) * (1 - p) * (1 - p); // 先快后慢
+          const p = Math.min(1, b.t / SETTLE), e = 1 - (1 - p) * (1 - p) * (1 - p); // fast, then slow
           x = b.from.x + (m.x - b.from.x) * e;
           by = b.from.y + (y - b.from.y) * e;
         }
         balls.push({ x, y: by, r });
-        if (i + 1 < m.balls.length) y -= r + m.balls[i + 1].r * (1 - m.balls[i + 1].sink); // 上面的球陷进下面的球
+        if (i + 1 < m.balls.length) y -= r + m.balls[i + 1].r * (1 - m.balls[i + 1].sink); // each ball sinks into the one below
       }
       return balls;
     }
 
-    // ball 是不是正对着 top 的顶上（对准、在上方、贴着或很接近）
+    // is "ball" right over the top of "top" (lined up, above it, touching or very close)
     over(ball, top) {
       if (Math.abs(ball.x - top.x) > top.r * 0.7 + ball.r * 0.2) return false;
       return ball.y < top.y && ball.y + ball.r >= top.y - top.r - 16 * this.k;
     }
 
-    // 小叠大：上面的球不能比下面的大
+    // small on big: the upper ball must not be larger than the lower one
     fits(ball, top) { return ball.r <= top.r * 1.05; }
 
-    // 把 ball 叠到某个雪球或雪人顶上；成功返回 true。speed = 落下时的速度，越快陷得越深
+    // stack "ball" on top of a snowball or snowman; returns true on success. speed = landing speed; the faster it lands, the deeper it sinks
     tryStack(ball, speed) {
-      const sink = clamp(0.5 + 0.2 * (speed || 0) / 700, 0.5, 0.7); // 原版里上面的球大约陷进下面球的一半
+      const sink = clamp(0.5 + 0.2 * (speed || 0) / 700, 0.5, 0.7); // in the original the upper ball sinks about half-way into the lower one
       for (const m of this.men) {
         if (!m.alive || m.collapsing) continue;
         const g = this.manGeom(m), top = g[g.length - 1];
         if (!this.over(ball, top)) continue;
-        // 小叠大、且还没满三层：加一层；球太大放不稳，或已经三层（第四个不论大小）：直接坍塌成雪堆
+        // small on big and fewer than three tiers: add a tier; a ball too big to sit, or a stack that already has three tiers (a fourth one, of any size): collapse into a mound
         if (m.balls.length < MAX_TIERS && this.fits(ball, top)) {
-          // 加一层：新的球滑到顶上；原来的脸和手臂淡出，新的淡入
+          // add a tier: the new ball slides to the top; the old face and arms fade out and the new ones fade in
           m.prev = { top: m.balls.length - 1, arm: m.balls.length > 2 ? 1 : 0 };
           m.fadeT = 0;
           m.balls.push(this.ballPart(ball, sink));
@@ -613,10 +614,10 @@
       for (let i = this.balls.length - 1; i >= 0; i--) {
         const t = this.balls[i];
         if (t.held || t.gone || Math.abs(t.vx) > 80 || !this.over(ball, t)) continue;
-        if (!this.fits(ball, t)) { this.crush(t, ball); this.killBall(ball); return true; } // 大球压在小球上：小球被压塌
+        if (!this.fits(ball, t)) { this.crush(t, ball); this.killBall(ball); return true; } // a big ball on a small one: the small one is crushed
         t.gone = true;
         const m = { id: ++this.stackId, x: t.x, y: this.surfaceY(t.x), balls: [this.ballPart(t), this.ballPart(ball, sink)], alive: true, prev: null, fadeT: 0,
-          nose: t.x < (this.rect.left + this.rect.right) / 2 ? 1 : -1, // 脸朝向输入框中间
+          nose: t.x < (this.rect.left + this.rect.right) / 2 ? 1 : -1, // the face looks toward the middle of the input box
           scarf: Math.random() < 0.5 };
         this.men.push(m);
         this.killBall(ball);
@@ -625,9 +626,9 @@
       return false;
     }
 
-    // 坍塌成雪堆：雪人的雪在约 0.3 秒内堆回雪层，雪人从下往上沉进雪堆里，并溅出一点点雪屑
+    // collapse into a mound: the snowman's snow goes back into the layer over about 0.3 s, the snowman sinks into the mound from the bottom up, and a few crumbs fly
     collapseToPile(m, extra) {
-      // 底下的几层摊成一个又宽又矮的雪堆，最上面的球在顶上堆出一个小尖
+      // the lower tiers spread into a wide, low mound; the top ball leaves a small peak on top
       const tiers = m.balls, last = tiers.length - 1;
       let broad = extra ? Math.PI * extra.r * extra.r : 0;
       for (let i = 0; i < last; i++) broad += Math.PI * tiers[i].r * tiers[i].r;
@@ -640,7 +641,7 @@
       if (this.pressing === m) this.pressing = null;
     }
 
-    // 太大的球压在小球上：小球被压塌，和大球一起变成一堆雪
+    // a ball too big for the one under it: the small one is crushed and both turn into a mound
     crush(t, ball) {
       const area = Math.PI * (t.r * t.r + ball.r * ball.r);
       this.pile((t.x - this.rect.left) / this.cw - 0.5, area, Math.max(8 * this.k, Math.sqrt(area) * 0.35));
@@ -648,20 +649,20 @@
       t.gone = true;
     }
 
-    // 被雪球撞到：整摞塌成一个光溜溜的雪球，从头顶的位置落回雪面，同时炸出一大片雪屑
+    // hit by a snowball: the whole stack turns into one plain snowball that drops from the head onto the snow, with a burst of crumbs
     burstMan(m, vx) {
       const g = this.manGeom(m), base = m.balls[0], top = g[g.length - 1];
       const r = base.r * 0.75;
       const ball = this.makeBall(m.x, top.y, Math.PI * r * r, 1);
       ball.vx = vx * 0.12;
-      ball.noSplat = true; // 落回雪面时不会炸开
-      this.burst(m.x, g[0].y, base.r * 0.85, 50, Math.max(4 * this.k, base.r * 0.16)); // 雪屑从身体的位置炸开
+      ball.noSplat = true; // it does not burst when it lands
+      this.burst(m.x, g[0].y, base.r * 0.85, 50, Math.max(4 * this.k, base.r * 0.16)); // crumbs burst from where the body was
       m.alive = false;
       m.press = null;
       if (this.pressing === m) this.pressing = null;
     }
 
-    // 运动中的雪球碰到雪人：从上面对准了顶上的球算叠上去（太快则算撞塌），从上面没对准只是被挡开，碰到别处一律撞塌
+    // a moving ball touching a snowman: lined up over the top ball it stacks (too fast and it knocks the snowman down); from above but not lined up it is just blocked; anywhere else it knocks the snowman down
     hitStack(ball, speed) {
       for (const m of this.men) {
         if (!m.alive || m.collapsing || m.y == null) continue;
@@ -670,9 +671,9 @@
         for (let i = last; i >= 0; i--) {
           const p = g[i];
           if (Math.hypot(ball.x - p.x, ball.y - p.y) < p.r * 0.96 + ball.r * 0.8) {
-            if (i === last && ball.y < p.y) { // 从上面碰到最顶上的球
-              if (!this.over(ball, p)) return { type: 'blocked', man: m, index: i }; // 没对准：只是被挡开
-              return speed < 900 ? { type: 'stack', man: m } : { type: 'burst', man: m, index: i }; // 对准了：放上去（太大或已满三层就坍塌）；太快则算撞塌
+            if (i === last && ball.y < p.y) { // touching the top ball from above
+              if (!this.over(ball, p)) return { type: 'blocked', man: m, index: i }; // not lined up: just blocked
+              return speed < 900 ? { type: 'stack', man: m } : { type: 'burst', man: m, index: i }; // lined up: it stacks (too big or a fourth tier collapses it); too fast and it knocks the snowman down
             }
             return { type: 'burst', man: m, index: i };
           }
@@ -681,12 +682,12 @@
       return null;
     }
 
-    // 雪球之间：对准了落在顶上就叠上去，否则互相推开
+    // between snowballs: one that lands lined up on top stacks; otherwise they push each other apart
     collideBalls() {
       const list = this.balls;
       for (let i = 0; i < list.length; i++) {
         const a = list[i];
-        if (a.gone || a.held) continue; // 手里的雪球不推别的球：松手时再决定是叠上去还是滚开
+        if (a.gone || a.held) continue; // a held ball does not push others: on release it either stacks or rolls away
         for (let j = i + 1; j < list.length; j++) {
           const b = list[j];
           if (b.gone || b.held) continue;
@@ -697,7 +698,7 @@
           if (sp < 500 && this.over(upper, lower)) {
             if (this.tryStack(upper, sp)) return;
           }
-          // 否则互相推开
+          // otherwise push each other apart
           const d = Math.hypot(dx, dy) || 1, nx = dx / d, ny = dy / d, overlap = (rs * 0.95 - d) * 0.5;
           a.x -= nx * overlap; a.y -= ny * overlap;
           b.x += nx * overlap; b.y += ny * overlap;
@@ -726,7 +727,7 @@
       }
     }
 
-    /* ---------- 交互 ---------- */
+    /* ---------- interaction ---------- */
 
     hitTest(x, y) {
       for (let i = this.balls.length - 1; i >= 0; i--) {
@@ -766,7 +767,7 @@
       const p = this.ptr;
       p.x = e.clientX;
       p.y = e.clientY;
-      if (this.pressing) { // 按着雪人的头往下压：压得够深就坍塌成雪堆
+      if (this.pressing) { // pressing a snowman's head down: deep enough and it collapses into a mound
         const m = this.pressing, pr = m.press;
         if (!m.alive || !pr) { this.pressing = null; return; }
         pr.push = Math.max(0, p.y - pr.y0);
@@ -791,31 +792,31 @@
       this.ptr.y = y;
       this.ptr.hist = [{ x, y, t: performance.now() }];
       let ball = null;
-      if (hit.type === 'ball') ball = hit.ball;                         // 捡起一个雪球
-      else if (hit.type === 'head') {                                   // 按住雪人的头：往下压，压够了就坍塌成雪堆
+      if (hit.type === 'ball') ball = hit.ball;                         // pick up a snowball
+      else if (hit.type === 'head') {                                   // press a snowman's head: push down, and deep enough it collapses into a mound
         const g = this.manGeom(hit.man), top = g[g.length - 1];
         hit.man.press = { y0: y, h0: hit.man.y - (top.y - top.r), push: 0, shown: 0 };
         this.pressing = hit.man;
         this.pressId = e.pointerId;
-        try { this.canvas.setPointerCapture(e.pointerId); } catch (_) { /* 忽略 */ }
+        try { this.canvas.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
       }
-      else if (hit.type === 'body') { /* 按身体：原版没有反应 */ }
-      else ball = this.scoop(x);                                          // 从积雪里团一个
+      else if (hit.type === 'body') { /* pressing the body does nothing, as in the original */ }
+      else ball = this.scoop(x);                                          // scoop one out of the snow
       if (ball) {
         ball.held = true;
         ball.vx = ball.vy = 0;
         ball.fresh = true;
         this.held = ball;
-        try { this.canvas.setPointerCapture(e.pointerId); } catch (_) { /* 忽略 */ }
+        try { this.canvas.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
       }
       this.applyCursor();
     }
 
     onUp(e) {
-      if (this.pressing) { // 松手：压下去一截就坍塌，否则弹回去
+      if (this.pressing) { // release: pressed down a little, it collapses; otherwise it springs back
         const m = this.pressing, pr = m.press;
         this.pressing = null;
-        try { this.canvas.releasePointerCapture(this.pressId); } catch (_) { /* 忽略 */ }
+        try { this.canvas.releasePointerCapture(this.pressId); } catch (_) { /* ignore */ }
         if (m.alive && pr) { if (pr.push >= pr.h0 * 0.15) this.collapseToPile(m, null); else pr.release = true; }
         this.applyCursor();
         return;
@@ -829,13 +830,13 @@
       }
       const speed = Math.hypot(vx, vy);
       if (speed > 2400) { vx *= 2400 / speed; vy *= 2400 / speed; }
-      if (ball.contact && vy < 0) vy = 0; // 贴着雪面甩出去时不会离地飞起来，而是沿着雪面滚
+      if (ball.contact && vy < 0) vy = 0; // flicked while touching the snow, it rolls along the surface instead of lifting off
       this.held = null;
       ball.held = false;
-      try { this.canvas.releasePointerCapture(e.pointerId); } catch (_) { /* 忽略 */ }
-      if (this.tryStack(ball)) { // 叠到别的球上：变成雪人（第四层则倒塌）
-        // 已经在 tryStack 里处理
-      } else if (ball.contact && vy > 300) { // 贴着雪面往下按再松手：直接压成一堆
+      try { this.canvas.releasePointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+      if (this.tryStack(ball)) { // stacked on another ball: it becomes a snowman (a fourth tier collapses it)
+        // handled inside tryStack
+      } else if (ball.contact && vy > 300) { // pressed down into the snow and released: squashed into a mound
         this.splat(ball);
         this.killBall(ball);
       } else {
@@ -847,7 +848,7 @@
       this.applyCursor();
     }
 
-    // 失去焦点/触摸中断：手里的雪球原地落下
+    // focus lost / touch cancelled: the held ball drops where it is
     drop() {
       if (this.pressing) { const m = this.pressing; this.pressing = null; if (m.alive) m.press = null; }
       if (!this.held) return;
@@ -856,7 +857,7 @@
       this.applyCursor();
     }
 
-    /* ---------- 每帧 ---------- */
+    /* ---------- per frame ---------- */
 
     frame(now) {
       this.raf = requestAnimationFrame(this.frame);
@@ -876,7 +877,7 @@
     update(dt) {
       const r = this.rect, k = this.k;
 
-      // 1) 雪花飘落；落到雪面上就记下这一小份雪
+      // 1) snowflakes fall; one that reaches the snow surface is booked as a small share of snow
       for (let i = this.flakes.length - 1; i >= 0; i--) {
         const f = this.flakes[i];
         f.ph += f.sf * dt;
@@ -898,7 +899,7 @@
       const target = this.flakeTarget();
       for (let budget = 3; this.flakes.length < target && budget > 0; budget--) this.spawnFlake(false);
 
-      // 2) 刚落下的雪不立刻堆上去，而是在接下来约一秒里慢慢化进雪层：雪面连续地长，又保留一片片雪花落下带来的高低不平
+      // 2) snow that just landed is not piled at once: it melts into the layer over about a second, so the surface grows continuously while keeping the unevenness each flake leaves
       if (this.pending.length) {
         const fade = 1 - Math.exp(-dt / 0.5);
         let alive = 0;
@@ -910,7 +911,7 @@
         this.pending.length = alive;
       }
 
-      // 3) 雪堆坍塌，并把尖锐的折角磨圆（只动二阶差分大的地方，平直的坡面和雪层本身不受影响）
+      // 3) slumping, then rounding sharp corners (only where the second difference is large; straight slopes and the layer itself are left alone)
       this.relax();
       {
         const { h, n, endCols: e, tmp } = this;
@@ -921,7 +922,7 @@
         }
       }
 
-      // 4) 雪人跟着脚下的雪面走；正在坍塌的雪人留在原地，把雪一点点堆回雪层
+      // 4) snowmen follow the snow surface under them; a collapsing one stays put and returns its snow to the layer bit by bit
       for (const m of this.men) {
         m.fadeT += dt;
         for (const b of m.balls) if (b.from) { b.t += dt; if (b.t >= SETTLE) b.from = null; }
@@ -932,7 +933,7 @@
         const c = m.collapsing;
         if (c) {
           const step = Math.min(c.left, c.total * dt / 0.3);
-          const sb = Math.min(c.broad, step), sp = step - sb; // 宽堆和尖顶各自分配
+          const sb = Math.min(c.broad, step), sp = step - sb; // split between the wide mound and the peak
           const col = (m.x - r.left) / this.cw - 0.5;
           if (sb > 0) this.pile(col, sb, c.sb);
           if (sp > 0) this.pile(col, sp, c.sp);
@@ -941,18 +942,18 @@
           if (c.left <= 0.01) { m.alive = false; m.collapsing = null; }
         }
         const pr = m.press;
-        if (pr) { // 按着头往下压：压下去的幅度跟手；松手后慢慢弹回
+        if (pr) { // pressing the head down: the squash follows the pointer; after release it eases back
           if (pr.release) { pr.shown += (0 - pr.shown) * (1 - Math.exp(-16 * dt)); if (pr.shown < 0.4) m.press = null; }
           else pr.shown += (pr.push - pr.shown) * (1 - Math.exp(-22 * dt));
         }
       }
 
-      // 5) 手里的雪球：跟着光标，贴着雪面拖动时越滚越大；撞到雪人就把它撞塌
+      // 5) the held ball follows the cursor and grows when dragged along the snow; hitting a snowman knocks it down
       const held = this.held;
       if (held) {
         const p = this.ptr;
         if (p.y > this.groundY + 6) {
-          // 拖到输入框上边界以下：自动掉落（先松手再让它掉，不会跟着光标瞬移到下面）
+          // dragged below the top edge of the input box: it drops on its own (released first, so it never teleports after the cursor)
           held.held = false;
           held.vy = Math.min(0, held.vy);
           held.air = 0;
@@ -976,7 +977,7 @@
         }
       }
 
-      // 6) 飞出去 / 滚动中的雪球
+      // 6) balls in flight / rolling
       const G = this.gravity;
       for (let i = this.balls.length - 1; i >= 0; i--) {
         const ball = this.balls[i];
@@ -994,7 +995,7 @@
           if (hit) {
             if (hit.type === 'stack') { if (this.tryStack(ball, speed)) { dead = true; break; } }
             else if (hit.type === 'burst' && speed > 90) { this.burstMan(hit.man, ball.vx); dead = true; break; }
-            else { // 太慢，撞不塌：只是被挡开
+            else { // too slow to knock it down: just blocked
               const p = this.manGeom(hit.man)[hit.index];
               const dx = ball.x - p.x, dy = ball.y - p.y, d = Math.hypot(dx, dy) || 1, over = p.r * 0.96 + ball.r * 0.8 - d;
               if (over > 0) {
@@ -1005,18 +1006,18 @@
             }
           }
           const ry = this.restY(ball.x, ball.r);
-          if (ry === Infinity) ball.contact = false; // 滚出输入框两端：没有雪面可贴
-          const hug = ball.contact && ball.vy > -60 ? ball.r * 0.6 : 0; // 滚动中的雪球贴着雪面走，不会被小台阶弹飞
+          if (ry === Infinity) ball.contact = false; // rolled off either end: no snow surface to rest on
+          const hug = ball.contact && ball.vy > -60 ? ball.r * 0.6 : 0; // a rolling ball stays on the snow instead of being bounced off small steps
           if (ry !== Infinity && ball.y + hug >= ry) {
-            if (!ball.noSplat && ball.air > 0.09 && ball.vy > SPLAT_SPEED) { // 从空中砸下来：炸开
+            if (!ball.noSplat && ball.air > 0.09 && ball.vy > SPLAT_SPEED) { // dropped from the air: burst
               this.splat(ball);
               dead = true;
               break;
             }
             const a = this.surfaceY(ball.x - 3), b = this.surfaceY(ball.x + 3);
-            const slope = a === Infinity || b === Infinity ? 0 : clamp((b - a) / 6, -1, 1); // >0：右边更低
+            const slope = a === Infinity || b === Infinity ? 0 : clamp((b - a) / 6, -1, 1); // > 0: lower on the right
             ball.vx += G * slope * sdt * 0.5;
-            ball.vy = 0; // 贴着雪面时高度完全由雪面决定（见 touch），不会被自己啃出的坑弹起来
+            ball.vy = 0; // while touching the snow the height is set by the surface alone (see touch): the pit it digs cannot launch it
             ball.air = 0;
             this.touch(ball, ball.vx * sdt);
           }
@@ -1031,12 +1032,12 @@
         if (dead || ball.y - ball.r > this.H + 40 || ball.x < -80 || ball.x > this.W + 80) ball.gone = true;
       }
 
-      // 7) 雪球之间：叠上去或互相推开；清理已经消失的
+      // 7) between balls: stack or push apart; clean up the ones that are gone
       this.collideBalls();
       if (this.balls.some((b) => b.gone)) this.balls = this.balls.filter((b) => !b.gone);
       if (this.men.some((m) => !m.alive)) this.men = this.men.filter((m) => m.alive);
 
-      // 8) 雪屑
+      // 8) crumbs
       for (let i = this.debris.length - 1; i >= 0; i--) {
         const q = this.debris[i];
         q.vy += G * 0.55 * dt;
@@ -1052,13 +1053,13 @@
       }
     }
 
-    /* ---------- 绘制 ---------- */
+    /* ---------- drawing ---------- */
 
     draw() {
       const { ctx, dpr, W, H } = this;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
-      // 画布盖在输入框上面，所以要自己裁掉输入框正面那一块：雪人往下沉、雪球贴着雪面时，都不会画到输入框前面
+      // the canvas sits above the input box, so the box's face is clipped out by hand: a sinking snowman or a ball resting on the snow is never drawn in front of it
       const r = this.rect, base = this.groundY;
       ctx.save();
       ctx.beginPath();
@@ -1073,14 +1074,14 @@
       this.drawDebris();
       if (this.held) this.drawBall(this.held);
       ctx.restore();
-      this.drawFlakes(); // 雪花是整屏的，飘过输入框前面
+      this.drawFlakes(); // snowflakes are full-screen and drift in front of the input box
     }
 
-    // 一块雪：白色圆形 + 颗粒；浅色页面上加一圈淡边和投影
+    // a piece of snow: white disc with grain; on a light page it gets a faint edge and shadow
     snowDisc(x, y, r, grain, soft) {
       const { ctx, col, dpr } = this;
       ctx.save();
-      ctx.shadowColor = soft ? col.shade : col.shadow; // 球与球之间只留一层很淡的接触阴影
+      ctx.shadowColor = soft ? col.shade : col.shadow; // between balls only a very faint contact shadow
       ctx.shadowBlur = 5 * dpr;
       ctx.shadowOffsetY = dpr;
       ctx.fillStyle = col.snow;
@@ -1099,19 +1100,19 @@
       const { ctx, col } = this;
       const g = this.manGeom(m), last = g.length - 1;
       const d = m.nose, k = this.k;
-      // 五官、手臂、围巾不是瞬间出现的：球滑到位之后淡入；加层时旧的淡出、新的淡入
+      // face, arms and scarf do not pop in: they fade in once the ball has slid into place; when a tier is added the old ones fade out and the new ones fade in
       const a = clamp((m.fadeT - 0.08) / 0.22, 0, 1), prev = a < 1 ? m.prev : null;
-      // 两层雪人：手臂长在底下的球上；三层：长在中间那个球上（原版里带红围巾的那个就是三层）
+      // two tiers: the arms grow from the bottom ball; three tiers: from the middle ball (the one with the red scarf in the original is a three-tier snowman)
       const armBall = g[g.length > 2 ? 1 : 0];
       const pr = m.press;
-      const sink = m.sink || 0; // 坍塌成雪堆：雪人往下沉进雪堆里
+      const sink = m.sink || 0; // collapsing into a mound: the snowman sinks into it
       ctx.save();
-      const squash = pr ? Math.min(0.5, pr.shown / pr.h0 * 0.9) : 0; // 按着头往下压：整摞被压扁（雪球本身是硬的，不变形）
-      ctx.translate(m.x, m.y + Math.min(1, sink * 1.6) * (m.y - (g[last].y - g[last].r))); // 约 0.19 秒就整个沉进雪堆
+      const squash = pr ? Math.min(0.5, pr.shown / pr.h0 * 0.9) : 0; // head pressed down: the stack is squashed (the balls themselves are rigid)
+      ctx.translate(m.x, m.y + Math.min(1, sink * 1.6) * (m.y - (g[last].y - g[last].r))); // fully sunk after about 0.19 s
       ctx.scale(1 + squash * 0.6, 1 - squash);
       ctx.translate(-m.x, -m.y);
 
-      // 树枝手臂：短短一根，向上抬约 40°，末端三根小手指
+      // twig arms: short, raised about 40°, with three little fingers
       const arms = (ball, alpha) => {
         if (alpha <= 0) return;
         const rb = ball.r, armLen = clamp(0.5 * rb, 11 * k, 22 * k);
@@ -1139,7 +1140,7 @@
 
       for (const p of g) this.snowDisc(p.x, p.y, p.r, BALL_GRAIN, true);
 
-      // 围巾
+      // scarf
       const scarf = (top, alpha) => {
         if (alpha <= 0) return;
         const rh = top.r, neckY = top.y + rh * 0.78, side = -d;
@@ -1158,7 +1159,7 @@
       };
       if (m.scarf) { if (prev) scarf(g[prev.top], 1 - a); scarf(g[last], a); }
 
-      // 脸：两颗小黑点（靠得比较近、尺寸有上限）和一根圆头胡萝卜鼻子（粗的一头在脸中间，尖的一头朝外、略微上翘）
+      // face: two small black dots (close together, capped size) and a round-tipped carrot nose (thick end at the middle of the face, tip pointing outward and slightly up)
       const face = (top, alpha) => {
         if (alpha <= 0) return;
         const rh = top.r;
@@ -1185,7 +1186,7 @@
       ctx.restore();
     }
 
-    // 坍塌时散落在雪堆上的围巾和手臂：顺着雪堆的坡面搭一会儿，然后淡出
+    // scarf and arms left on the mound when a snowman collapses: they lie along its slopes for a moment, then fade out
     drawRemnants(m) {
       const { ctx, col } = this;
       const s = m.sink || 0, alpha = clamp(1 - (s - 0.4) / 0.3, 0, 1);
@@ -1228,7 +1229,7 @@
     drawLayer() {
       const { ctx, h, n, cw, rect, col, dpr } = this;
       const base = this.groundY;
-      const cr = 4 * this.k; // 底部两角的小圆角
+      const cr = 4 * this.k; // small rounded bottom corners
       ctx.beginPath();
       ctx.moveTo(rect.left + cr, base);
       ctx.quadraticCurveTo(rect.left, base, rect.left, base - cr);
@@ -1249,7 +1250,7 @@
       ctx.strokeStyle = col.edge;
       ctx.stroke();
 
-      // 雪面的颗粒
+      // grain on the snow
       ctx.fillStyle = col.grain;
       for (const g of this.grain) {
         const x = rect.left + g.x * rect.width;
@@ -1267,7 +1268,7 @@
       ctx.translate(ball.x, ball.y);
       ctx.rotate(ball.rot);
       this.snowDisc(0, 0, r, BALL_GRAIN, true);
-      if (ball.nose) { // 塌下来的雪人把鼻子粘在了雪球上
+      if (ball.nose) { // a collapsed snowman leaves its nose stuck on the ball
         ctx.fillStyle = col.nose;
         ctx.beginPath();
         ctx.ellipse(ball.nose * r * 0.8, 0, r * 0.2, r * 0.11, 0, 0, TAU);
@@ -1282,7 +1283,7 @@
       ctx.lineJoin = 'round';
       for (const q of this.debris) {
         ctx.save();
-        ctx.globalAlpha = Math.min(1, q.life / 0.12); // 快消失时淡出
+        ctx.globalAlpha = Math.min(1, q.life / 0.12); // fade out at the end
         ctx.translate(q.x, q.y);
         ctx.rotate(q.rot);
         ctx.beginPath();
@@ -1293,10 +1294,10 @@
         ctx.closePath();
         ctx.fill();
         const lw = Math.max(1, q.s * 0.4);
-        ctx.lineWidth = lw + 2; // 浅色页面上的一圈淡边
+        ctx.lineWidth = lw + 2; // a faint edge on light pages
         ctx.strokeStyle = col.edge;
         ctx.stroke();
-        ctx.lineWidth = lw; // 同色描边，把棱角磨圆
+        ctx.lineWidth = lw; // same-colour stroke rounds the corners
         ctx.strokeStyle = col.snow;
         ctx.stroke();
         ctx.restore();
@@ -1306,7 +1307,7 @@
 
     drawFlakes() {
       const { ctx, col } = this;
-      ctx.fillStyle = col.flakeEdge; // 浅色页面上垫一圈淡蓝边，暗色页面上是阴影
+      ctx.fillStyle = col.flakeEdge; // a faint blue edge on light pages, a shadow on dark ones
       ctx.beginPath();
       for (const f of this.flakes) {
         ctx.moveTo(f.x + f.r + 0.5, f.y + 0.6);
@@ -1329,7 +1330,7 @@
   };
 })();
 
-/* ---------- 演示页：问候语 + 输入框 ---------- */
+/* ---------- demo page: greeting + input box ---------- */
 const composer = document.getElementById('composer');
 const input = document.getElementById('input');
 
@@ -1339,7 +1340,7 @@ function autosize() {
 }
 input.addEventListener('input', autosize);
 
-// 把雪挂到输入框上
+// mount the snow on the input box
 const snow = SnowBox.mount(composer);
 </script>
 </body>

@@ -1,46 +1,50 @@
 # wow-composer
 
-输入框里的小惊喜合集。每个惊喜是一个独立的网页：打开它，输入框上会发生一些好玩的事。全部零依赖，双击 `index.html` 就能玩。
+A collection of special input-box styles. Each style is a standalone page: open it and something fun happens on top of the input box. Everything is zero-dependency — double-click `index.html` and play.
 
-## 惊喜列表
+## Styles
 
-| 惊喜 | 目录 | 说明 |
+| Style | Directory | What it does |
 | --- | --- | --- |
-| 圣诞节 · 下雪 | [`christmas/`](christmas/) | 雪花落在输入框顶沿堆成雪层，可以团雪球、滚雪球、叠雪人 |
+| Christmas · Let it snow | [`christmas/`](christmas/) | Snow piles up on the top edge of the input box; scoop it, roll snowballs, stack snowmen |
 
-![圣诞节 · 下雪](christmas/preview.png)
+![Christmas · Let it snow](christmas/preview.png)
 
-## 怎么玩
+## How to run
 
-进入对应目录，双击 `index.html`；或者把整个仓库放到任意静态服务器上，打开 `<目录>/index.html`。
+Open the directory and double-click `index.html`, or serve the whole repository from any static server and open `<directory>/index.html`.
 
-## 目录结构
+## Layout
 
 ```
 wow-composer/
-├─ README.md          本文件
+├─ README.md          this file
+├─ LICENSE            MIT
 ├─ .gitignore
-└─ christmas/         圣诞节 · 下雪
-   ├─ index.html      页面与实现
-   ├─ README.md       玩法、接入方式、已知差异
-   └─ preview.png     预览图
+└─ christmas/         Christmas · Let it snow
+   ├─ index.html      page and implementation
+   ├─ README.md       how to play, how to integrate, known differences
+   └─ preview.png     preview image
 ```
 
-## 添加新的惊喜
+## Adding a new style
 
-1. 新建一个目录，放入 `index.html`（零依赖，双击可运行）、`README.md`（玩法、接入方式、已知差异）和 `preview.png`。
-2. 在上面的表格里加一行。
+1. Create a directory with an `index.html` (zero dependencies, runs from a double-click), a `README.md` (how to play, how to integrate, known differences) and a `preview.png`.
+2. Add a row to the table above.
 
-## 免责声明
+## Disclaimer
 
-- 各惊喜均为非官方的复刻或原创演示，仅用于学习与展示，与任何第三方产品及其公司没有关联，未获其认可或授权。
-- 涉及的第三方名称与标志归各自所有者所有，文中仅作说明性引用。
-- 仓库中不包含任何第三方原版的代码或素材，图形均为原创绘制。
-- 行为是近似，细节可能与原版不同，不保证一致。
-- 按现状提供，不附带任何明示或暗示的担保，使用风险自负。
-- 如权利人认为本仓库内容不妥，请联系作者，将及时处理。
-- 本仓库未附许可证，默认保留所有权利；如需开源，请自行添加 `LICENSE`。
+- Every style here is an unofficial recreation or an original demo, made for learning and showcase only. It is not affiliated with, endorsed by, or authorized by any third-party product or company.
+- Third-party names and logos belong to their respective owners and are used for identification only.
+- The repository contains no third-party original code or assets; all graphics are drawn originally.
+- The behaviour is an approximation and may differ from the original in details.
+- Provided as is, without any express or implied warranty; use at your own risk.
+- If a rights holder finds anything here inappropriate, please contact the author and it will be handled promptly.
 
-## 致谢
+## License
 
-特别致谢 **MiniMax M4**：`christmas` 彩蛋的全部代码、造型测量、浏览器自测与文档，均由 MiniMax M4 在与作者的一次对话中完成。
+[MIT](LICENSE) © 2026 aaalittlecloud
+
+## Credits
+
+Special thanks to **MiniMax M4**: all of the code, shape measurements, browser self-tests and documentation for the `christmas` easter egg were produced by MiniMax M4 in a single conversation with the author.

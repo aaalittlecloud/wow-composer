@@ -1,15 +1,15 @@
-# 系统与编辑器
+# OS and editor files
 .DS_Store
 Thumbs.db
 Desktop.ini
 .vscode/
 .idea/
 
-# 依赖与日志（本仓库零依赖，仅作防护）
+# Dependencies and logs (this repository has zero dependencies; kept as a safeguard)
 node_modules/
 *.log
 
-# 临时文件
+# Temporary files
 *.tmp
 scratch/
 .scratch/

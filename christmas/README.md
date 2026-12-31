@@ -1,74 +1,76 @@
-# Let it snow — 下雪的输入框
+# Let it snow — a snowy input box
 
-> [wow-composer](../README.md) 合集里的一个惊喜。
+> One style from the [wow-composer](../README.md) collection.
 
-Claude 聊天主页 "Let it snow" 节日彩蛋的**非官方复刻**：一个零依赖的网页，雪花落在输入框顶沿堆成雪层，可以团雪球、滚雪球、叠雪人。
+An **unofficial recreation** of the "Let it snow" holiday easter egg on Claude's chat home page: a zero-dependency page where snowflakes pile up on the top edge of the input box, and you can scoop snow, roll snowballs and stack snowmen.
 
-![预览](preview.png)
+![Preview](preview.png)
 
-## 运行
+## Run
 
-双击 `index.html` 即可，或用任意静态服务器打开。没有构建步骤，没有第三方依赖。
+Double-click `index.html`, or open it from any static server. No build step, no third-party dependencies.
 
-## 玩法
+## How to play
 
-- 雪花飘落，在输入框顶沿慢慢堆出一层雪，约半分钟长满。
-- 在积雪上按住：团出一个雪球；贴着雪面拖动，雪球吃掉沿途的雪，越滚越大。
-- 松手按光标速度抛出；雪球砸在雪上会炸成一堆雪并溅出雪屑。
-- 把小雪球举到大雪球（或雪人）顶上松手，自动变成雪人，最多叠三层。
-- 球太大放不稳，或叠到第四层（不论大小）：整摞坍塌成雪堆，带一点雪屑。
-- 雪球撞到雪人：整摞塌成一个雪球，从头顶落回雪面，并炸出一片雪屑；按住雪人的头往下压，压够了会坍塌成雪堆。
-- 雪球滚出输入框两端会掉下去；手里的雪球拖到输入框顶边以下会自动掉落；被滚光的雪会慢慢重新堆起来；雪人塌了不会自己长回来。
+- Snow falls and slowly builds a layer on the top edge of the input box; it takes about half a minute to fill up.
+- Press and hold on the snow to pack a snowball; drag it along the snow surface and it eats the snow in its path and grows as it rolls.
+- Release to throw it with the cursor's velocity; a snowball that lands on the snow bursts into a heap and sprays crumbs.
+- Hold a small snowball above a big one (or above a snowman) and release to stack it, up to three tiers.
+- A ball too big to sit steadily, or a fourth tier of any size: the whole stack collapses into a heap with a few crumbs.
+- A snowball that hits a snowman turns the whole stack into one snowball that drops from the head back onto the snow and sprays crumbs; press down on a snowman's head long enough and it collapses into a heap.
+- A snowball rolled past either end of the input box falls off; a snowball in hand drops automatically once it is dragged below the top edge of the input box; cleared snow slowly builds back up; a collapsed snowman never grows back.
 
-## 接到自己的输入框
+## Use it on your own input box
 
-把 `index.html` 里 `<script>` 标签中 `SnowBox` 那一段（到 `window.SnowBox = …` 为止）复制到你的页面，然后挂到输入框元素上：
+Copy the `SnowBox` part of the `<script>` tag in `index.html` (everything up to `window.SnowBox = …`) into your page, then mount it on your input-box element:
 
 ```js
 const snow = SnowBox.mount(document.querySelector('.composer'), {
-  snowfall: 1,    // 降雪强度倍率
-  prewarm: 0,     // 初始已有积雪比例 0~1，0 为从零开始
-  zIndex: 60,     // 画布层级
+  snowfall: 1,    // snowfall intensity multiplier
+  prewarm: 0,     // fraction of snow already present at start, 0–1; 0 starts bare
+  zIndex: 60,     // canvas z-index
 });
-// snow.destroy();  // 卸载
+// snow.destroy();  // unmount
 ```
 
-雪的颜色用 CSS 变量覆盖：`--snow`、`--snow-grain`、`--snow-shadow`、`--snow-edge`、`--snow-flake`、`--snow-flake-dim`、`--snow-flake-edge`、`--snow-face`、`--snow-twig`、`--snow-nose`、`--snow-scarf`。系统开启"减少动态效果"时只保留静态场景，不飘雪、不回雪。
+Override the snow colours with CSS variables: `--snow`, `--snow-grain`, `--snow-shadow`, `--snow-edge`, `--snow-flake`, `--snow-flake-dim`, `--snow-flake-edge`, `--snow-face`, `--snow-twig`, `--snow-shade`, `--snow-nose`, `--snow-scarf`. With "reduce motion" enabled in the system, only the static scene is shown: no falling snow, no snow build-up.
 
-## 目录结构
+## Layout
 
 ```
-let-it-snow/
-├─ index.html    页面与 SnowBox 实现（零依赖）
-├─ preview.png   预览截图
-├─ README.md
-└─ .gitignore
+christmas/
+├─ index.html    page and SnowBox implementation (zero dependencies)
+├─ preview.png   preview screenshot
+└─ README.md
 ```
 
-## 实现说明
+## Implementation notes
 
-- 所有尺寸按"输入框宽度 ÷ 1045"缩放，1045 是原版演示录屏里输入框的像素宽度。
-- 雪层是一维高度场，每列一个厚度，带休止角坍塌和折角磨圆。
-- 雪球是带面积的圆，滚过积雪时按 25% 的效率把吃掉的雪变成自己的体积。
-- 雪人是 2~3 个球叠成的一摞；雪人塌掉后不会重生。
+- All sizes scale with "input box width ÷ 1045"; 1045 is the pixel width of the input box in the original demo recording.
+- The snow layer is a one-dimensional height field, one thickness per column, with angle-of-repose slumping and corner rounding.
+- A snowball is a circle with area; when it rolls over snow, 30% of the snow it eats becomes its own volume.
+- A snowman is a stack of two or three balls; a collapsed snowman never regrows.
 
-## 已知差异
+## Known differences
 
-- 原版只在一段约 8 秒的公开演示视频里出现过。本项目依据公开描述和那段视频的测量写成，没有原版代码。
-- 三层雪人的手臂长在中间那个球上，依据是原版视频里带红围巾的那个三层雪人。
-- 雪堆形状（落地球的圆顶矮堆、坍塌的宽堆加小尖顶）、撞倒与按压坍塌的过程已对照原版逐帧图校准；回雪速度、浅色主题下的描边与投影是自行决定的。
-- 围巾约一半概率出现、脸朝向输入框中间，是按视频里四个雪人的样子定的。
+- The original only ever appeared in a public demo video of about 8 seconds. This project was written from public descriptions and from measurements of that video; there is no original code.
+- The arms of a three-tier snowman grow from the middle ball, based on the three-tier snowman with the red scarf in the original video.
+- Heap shapes (the low dome of a landed ball, the broad heap with a small peak of a collapse) and the knock-down and press-to-collapse sequences were calibrated against frame-by-frame captures of the original; the rate at which cleared snow builds back up, and the outline and shadow in light themes, are our own choices.
+- The scarf appears about half the time and the face looks toward the middle of the input box, based on the four snowmen in the video.
 
-## 免责声明
+## Disclaimer
 
-- **非官方。** 本项目是对 Anthropic Claude 聊天主页节日彩蛋的复刻，仅用于学习与演示。与 Anthropic、Claude 没有任何关联，未获其认可或授权。
-- **不含原版代码与素材。** 原版是闭源的。本项目的代码为从零编写，雪人、星芒等图形为原创绘制，未包含原版的任何代码、图片、字体或视频。
-- **商标归各自所有者。** Claude、Anthropic 等名称与标志归其各自所有者所有，文中仅作说明性引用。
-- **行为是近似。** 细节可能与原版不同，不保证与原版一致。
-- **按现状提供。** 不附带任何明示或暗示的担保，使用风险自负。
-- **权利人异议。** 如权利人认为本项目不妥，请联系作者，将及时处理。
-- **许可。** 本项目未附许可证，默认保留所有权利；如需开源，请自行添加 `LICENSE`。
+- **Unofficial.** This project recreates a holiday easter egg on Anthropic Claude's chat home page, for learning and demonstration only. It is not affiliated with, endorsed by, or authorized by Anthropic or Claude.
+- **No original code or assets.** The original is closed source. This project's code was written from scratch and the snowmen and other graphics are drawn originally; it contains none of the original code, images, fonts or video.
+- **Trademarks belong to their owners.** Names and logos such as Claude and Anthropic belong to their respective owners and are used for identification only.
+- **The behaviour is an approximation.** Details may differ from the original; consistency is not guaranteed.
+- **Provided as is.** No express or implied warranty; use at your own risk.
+- **Rights holder objections.** If a rights holder finds this project inappropriate, please contact the author and it will be handled promptly.
 
-## 致谢
+## License
 
-特别致谢 **MiniMax M4**：本项目的全部代码、造型测量、浏览器自测与文档，均由 MiniMax M4 在与作者的一次对话中完成。
+[MIT](../LICENSE) © 2026 aaalittlecloud
+
+## Credits
+
+Special thanks to **MiniMax M4**: all of the code, shape measurements, browser self-tests and documentation for this project were produced by MiniMax M4 in a single conversation with the author.
