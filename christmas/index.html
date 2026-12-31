@@ -186,9 +186,9 @@
   const END_RADIUS = 12;        // corner radius at both ends of the layer
   const MAX_SLOPE = 1.0;        // tangent of the angle of repose: steeper snow slumps
   const SPLAT_SPEED = 520;      // landing speed above which a snowball bursts
-  const ROLL_EFFICIENCY = 0.3;  // share of the snow rolled over that becomes ball volume
+  const ROLL_EFFICIENCY = 0.5;  // share of the snow a rolling ball eats that becomes its own volume
   const MAX_TIERS = 3;          // a snowman has at most three tiers
-  const EDGE_SINK = 4;          // px (times the size scale) by which balls and snowmen sit lower than the top edge of the input box
+  const EDGE_SINK = 1.5;        // px (times the size scale) by which balls and snowmen sit lower than the top edge of the input box
   const SINK_TIME = 1 / 30;     // a collapsing snowman's head is swallowed by its mound within one frame at 30 fps
   const PEAK_DELAY = 0.02;      // seconds before the head's snow starts to gather into the small peak beside the mound
   const PEAK_TIME = 0.27;       // seconds the peak takes to rise
@@ -570,33 +570,25 @@
       return ball;
     }
 
-    // a ball touching the snow: keep it from sinking in and eat the snow it rolls over. moved = horizontal distance rolled this frame
+    // a ball on the snow. One that stands still rests in it; one that rolls sits on the top edge of the input box and eats the snow inside its own body, so that the path behind it is bare. moved = horizontal distance rolled this frame
     touch(ball, moved) {
-      const ry = this.restY(ball.x, ball.r);
-      if (ry === Infinity || ball.y < ry) { ball.contact = false; ball.fresh = true; return false; }
-      const half = Math.max(0.9 * ball.r, 40 * this.k); // reach of the bite: cosine edges keep the slope within the angle of repose, so the path is not filled in at once
-      const mid = (ball.x - this.rect.left) / this.cw;
-      const i0 = Math.max(0, Math.ceil(mid - half / this.cw)), i1 = Math.min(this.n - 1, Math.floor(mid + half / this.cw));
-      this.packed.fill(0, Math.max(0, i0 - 2), Math.min(this.n, i1 + 3)); // a ball rolling over packed snow loosens it
-      // a ball that just landed only presses a shallow dent; after that it eats in proportion to the distance rolled, so standing still does not dig deeper
-      const sweep = ball.fresh ? 1 : Math.min(1, Math.abs(moved) / this.cw);
-      const depth = (ball.fresh ? 0.3 : 1.5) * ball.r * sweep;
+      const k = this.k, r = ball.r, x = ball.x;
+      const top = Math.min(this.surfaceY(x - 0.7 * r), this.surfaceY(x), this.surfaceY(x + 0.7 * r)); // the highest snow under the ball
+      if (top === Infinity || ball.y + r < top) { ball.contact = false; return false; }
+      ball.contact = true;
+      if (Math.abs(moved) < 0.01) { ball.y = this.restY(x, r); return true; }
+      const seat = this.groundY + EDGE_SINK * k - r; // it eats its way down to the top edge of the input box
+      ball.y = ball.held ? seat : ball.y + (seat - ball.y) * 0.5;
+      const mid = (x - this.rect.left) / this.cw;
+      const i0 = Math.max(0, Math.ceil(mid - r / this.cw)), i1 = Math.min(this.n - 1, Math.floor(mid + r / this.cw));
       let taken = 0;
       for (let i = i0; i <= i1; i++) {
         const d = (i + 0.5 - mid) * this.cw;
-        if (d >= half || d <= -half) continue;
-        const w = 0.5 * (1 + Math.cos(Math.PI * d / half));
-        const take = Math.max(0, Math.min(this.h[i], depth * w)); // a ball that rolls clears its path down to the input box
-        this.h[i] -= take;
-        taken += take * this.cw;
+        if (d <= -r || d >= r) continue;
+        const keep = Math.max(0, this.edgeY(this.rect.left + (i + 0.5) * this.cw) - ball.y - Math.sqrt(r * r - d * d)); // snow above the ball's underside
+        if (this.h[i] > keep) { taken += (this.h[i] - keep) * this.cw; this.h[i] = keep; this.packed[i] = 1; }
       }
-      if (taken > 0) {
-        ball.area += taken * ROLL_EFFICIENCY;
-        this.sizeBall(ball);
-      }
-      ball.fresh = false;
-      ball.contact = true;
-      ball.y = this.restY(ball.x, ball.r);
+      if (taken > 0) { ball.area += taken * ROLL_EFFICIENCY; this.sizeBall(ball); }
       return true;
     }
 
@@ -1209,7 +1201,6 @@
       ctx.clip('evenodd');
       for (const m of this.men) if (m.alive && m.y != null) this.drawMan(m);
       this.drawLayer();
-      for (const m of this.men) if (m.alive && !m.collapsing && m.y != null) this.drawFoot(m);
       for (const m of this.men) if (m.alive && m.collapsing && m.y != null) this.drawRemnants(m);
       for (const ball of this.balls) if (!ball.held && !ball.gone) this.drawBall(ball);
       this.drawDebris();
@@ -1218,63 +1209,30 @@
       this.drawFlakes(); // snowflakes are full-screen and drift in front of the input box
     }
 
-    // a piece of snow: white disc with grain; on a light page it gets a faint edge and shadow
-    snowDisc(x, y, r, grain, soft) {
-      const { ctx, col, dpr } = this;
-      ctx.save();
-      ctx.shadowColor = soft ? col.shade : col.shadow; // between balls only a very faint contact shadow
-      ctx.shadowBlur = 5 * dpr;
-      ctx.shadowOffsetY = dpr;
+    // a piece of snow: a plain white disc with grain, as in the original; on a light page it gets a faint edge
+    snowDisc(x, y, r, grain) {
+      const { ctx, col } = this;
       ctx.fillStyle = col.snow;
       ctx.beginPath();
       ctx.arc(x, y, r, 0, TAU);
       ctx.fill();
-      ctx.restore();
       ctx.lineWidth = 1;
       ctx.strokeStyle = col.edge;
       ctx.stroke();
-      if (soft) { // a snowman's balls are round: their edge and their lower half fall gently into shade
-        const sh = this.rgb.shade, rim = ctx.createRadialGradient(x, y, r * 0.55, x, y, r), low = ctx.createLinearGradient(0, y - r * 0.15, 0, y + r);
-        rim.addColorStop(0, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0)');
-        rim.addColorStop(1, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0.16)');
-        ctx.fillStyle = rim;
-        ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
-        low.addColorStop(0, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0)');
-        low.addColorStop(1, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0.1)');
-        ctx.fillStyle = low;
-        ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
-      }
       ctx.fillStyle = col.grain;
       for (const g of grain) ctx.fillRect(x + g[0] * r - g[2] / 2, y + g[1] * r - g[2] / 2, g[2], g[2]);
     }
 
-    // the soft shadow an upper ball casts on the one it sits in: it follows the upper ball's outline, is strongest right at the crease and fades out within half a radius
+    // the soft shadow an upper ball casts on the one it sits in, as in the original: it follows the upper ball's outline and fades out within a third of a radius
     shadeUnder(lo, up) {
-      const { ctx } = this, sh = this.rgb.shade, cy = up.y + up.r * 0.14, r0 = up.r * 0.72, r1 = up.r * 1.4;
+      const { ctx } = this, sh = this.rgb.shade, cy = up.y + up.r * 0.12, r0 = up.r * 0.9, r1 = up.r * 1.32;
       ctx.save();
       ctx.beginPath(); ctx.arc(lo.x, lo.y, lo.r, 0, TAU); ctx.clip();
       const grad = ctx.createRadialGradient(up.x, cy, r0, up.x, cy, r1);
-      grad.addColorStop(0, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0.32)');
+      grad.addColorStop(0, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0.3)');
       grad.addColorStop(1, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0)');
       ctx.fillStyle = grad;
       ctx.beginPath(); ctx.arc(up.x, cy, r1, 0, TAU); ctx.fill();
-      ctx.restore();
-    }
-
-    // the soft shadow a snowman casts on the snow round its foot
-    drawFoot(m) {
-      const { ctx } = this, sh = this.rgb.shade, r0 = m.balls[0].r, k = this.k;
-      const y = this.surfaceY(m.x);
-      if (y === Infinity) return;
-      const rx = r0 * 1.05, ry = Math.max(3 * k, r0 * 0.16);
-      ctx.save();
-      ctx.translate(m.x, y + ry * 0.3);
-      ctx.scale(1, ry / rx);
-      const grad = ctx.createRadialGradient(0, 0, rx * 0.25, 0, 0, rx);
-      grad.addColorStop(0, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0.24)');
-      grad.addColorStop(1, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath(); ctx.arc(0, 0, rx, 0, TAU); ctx.fill();
       ctx.restore();
     }
 

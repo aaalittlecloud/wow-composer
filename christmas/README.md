@@ -13,7 +13,7 @@ Double-click `index.html`, or open it from any static server. No build step, no 
 ## How to play
 
 - Snow falls and slowly builds a layer on the top edge of the input box; it takes about half a minute to fill up.
-- Press and hold on the snow to pack a snowball; drag it along the snow surface and it eats the snow in its path and grows as it rolls.
+- Press and hold on the snow to pack a snowball; drag it along the snow surface and it eats the snow in its path and grows as it rolls. The path it leaves is bare.
 - Release to throw it with the cursor's velocity; a snowball that lands on the snow bursts into a heap and sprays crumbs.
 - Hold a small snowball above a big one (or above a snowman) and release to stack it, up to three tiers.
 - A ball too big to sit steadily, or a fourth tier of any size: the whole stack collapses into a heap with a few crumbs.
@@ -49,7 +49,7 @@ christmas/
 - All sizes scale with "input box width ÷ 1045"; 1045 is the pixel width of the input box in the original demo recording.
 - The snow layer lies on the flat part of the input box's top edge only: it stops where the rounded corners begin. Balls follow the top outline round the corners and roll off the side. The corner radius is read from the element's computed style.
 - The snow layer is a one-dimensional height field, one thickness per column, with angle-of-repose slumping and corner rounding.
-- A snowball is a circle with area; when it rolls over snow, 30% of the snow it eats becomes its own volume.
+- A snowball is a circle with area. A ball that rolls sits on the top edge of the input box and eats the snow inside its own body, so the path behind it is bare; half of the snow it eats becomes its own volume. A ball that stands still rests in the snow.
 - Balls and snowmen rest a little lower than the top edge of the input box, so that they never seem to hover on it.
 - A held ball is carried past snowmen without knocking them down; pressing it down through a snowman, from its head to the top edge of the input box, collapses the snowman into a mound.
 - A snowman is a stack of two or three balls; a collapsed snowman never regrows.
