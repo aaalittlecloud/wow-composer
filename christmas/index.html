@@ -188,6 +188,7 @@
   const SPLAT_SPEED = 520;      // landing speed above which a snowball bursts
   const ROLL_EFFICIENCY = 0.3;  // share of the snow rolled over that becomes ball volume
   const MAX_TIERS = 3;          // a snowman has at most three tiers
+  const EDGE_SINK = 4;          // px (times the size scale) by which balls and snowmen sit lower than the top edge of the input box
   const SINK_TIME = 1 / 30;     // a collapsing snowman's head is swallowed by its mound within one frame at 30 fps
   const PEAK_DELAY = 0.02;      // seconds before the head's snow starts to gather into the small peak beside the mound
   const PEAK_TIME = 0.27;       // seconds the peak takes to rise
@@ -542,12 +543,12 @@
     sizeBall(ball) { ball.r = Math.sqrt(ball.area / (Math.PI * ball.dens)); }
     killBall(ball) { ball.gone = true; }
 
-    // height of a ball's centre at rest: sunk at most 0.22r into the snow; where the snow is too thin (or eaten) it sits on the input box itself, never inside it
+    // height of a ball's centre at rest: sunk at most 0.22r into the snow, and a little lower than the top edge of the input box where the snow is too thin (or eaten), so that it never seems to hover on the edge
     restY(x, r) {
       const sy = this.surfaceY(x);
       if (sy === Infinity) return Infinity;
       const depth = this.edgeY(x) - sy; // snow above the box at x
-      return Math.min(this.clearY(x, r), sy - r + Math.min(0.22 * r, depth));
+      return Math.min(this.clearY(x, r), sy - r + Math.min(0.22 * r, depth)) + EDGE_SINK * this.k;
     }
 
     // scoop a snowball out of the snow
@@ -618,7 +619,7 @@
       const balls = [];
       // the bottom ball sinks at most 0.28r into the snow; where the snow is thin it sits on the top edge
       const g0 = this.edgeY(m.x), base = g0 === Infinity ? this.groundY : g0;
-      let y = base - m.balls[0].r - Math.max(0, base - m.y - 0.28 * m.balls[0].r);
+      let y = base - m.balls[0].r - Math.max(0, base - m.y - 0.28 * m.balls[0].r) + EDGE_SINK * this.k;
       for (let i = 0; i < m.balls.length; i++) {
         const b = m.balls[i], r = b.r;
         let x = m.x, by = y;
@@ -882,6 +883,31 @@
       }
     }
 
+    // a held ball is carried past snowmen without knocking them down: only a free ball does that. Pressing it down through a snowman, from its head to the top edge of the input box, collapses the snowman into a mound (as in the original)
+    press(held, pointerY) {
+      let on = null;
+      for (const m of this.men) {
+        if (!m.alive || m.collapsing || m.y == null) continue;
+        if (this.over(held, this.manGeom(m)[m.balls.length - 1])) { on = m; break; }
+      }
+      if (on) held.push = on;
+      const m = held.push;
+      if (!m) return;
+      const top = this.manGeom(m)[m.balls.length - 1];
+      if (!m.alive || m.collapsing || Math.abs(held.x - m.x) > m.balls[0].r || held.y + held.r < top.y - top.r - 16 * this.k) held.push = null; // carried away from the snowman again
+      else if (pointerY > this.groundY) { this.collapseToPile(m, null); held.push = null; } // pressed all the way down
+    }
+
+    // a ball let go inside a snowman: a free ball knocks it down
+    letGoInside(ball, vx) {
+      const hit = this.hitStack(ball, 0);
+      ball.push = null;
+      if (!hit || hit.type !== 'burst') return false;
+      this.burstMan(hit.man, vx, ball);
+      this.killBall(ball);
+      return true;
+    }
+
     onDown(e) {
       if (this.held || (e.pointerType === 'mouse' && e.button !== 0)) return;
       const x = e.clientX, y = e.clientY;
@@ -936,6 +962,8 @@
       try { this.canvas.releasePointerCapture(e.pointerId); } catch (_) { /* ignore */ }
       if (this.tryStack(ball)) { // stacked on another ball: it becomes a snowman (a fourth tier collapses it)
         // handled inside tryStack
+      } else if (this.letGoInside(ball, vx)) { // let go inside a snowman: a free ball knocks it down
+        // handled inside letGoInside
       } else if (ball.contact && vy > 300) { // pressed down into the snow and released: squashed into a mound
         this.splat(ball);
         this.killBall(ball);
@@ -952,8 +980,10 @@
     drop() {
       if (this.pressing) { const m = this.pressing; this.pressing = null; if (m.alive) m.press = null; }
       if (!this.held) return;
-      this.held.held = false;
+      const ball = this.held;
+      ball.held = false;
       this.held = null;
+      this.letGoInside(ball, 0);
       this.applyCursor();
     }
 
@@ -1031,13 +1061,6 @@
         if (!m.collapsing) {
           const ty = this.surfaceY(m.x);
           m.y = m.y == null ? ty : m.y + (ty - m.y) * (1 - Math.exp(-14 * dt));
-          if (m.y != null) { // a snowman stands in the snow: a collar of it is kept round its foot, so that it never sits on the bare top edge
-            const r0 = m.balls[0].r, need = 0.3 * r0, depth = this.groundY - this.surfaceY(m.x);
-            if (depth < need) {
-              const sigma = 0.62 * r0;
-              this.pile((m.x - r.left) / this.cw - 0.5, (need - depth) * sigma * Math.sqrt(TAU) * Math.min(1, dt * 8), sigma);
-            }
-          }
         }
         const c = m.collapsing;
         if (c) {
@@ -1063,6 +1086,7 @@
       const held = this.held;
       if (held) {
         const p = this.ptr;
+        this.press(held, p.y);
         if (p.y > this.groundY + 6) {
           // dragged below the top edge of the input box: it drops on its own (released first, so it never teleports after the cursor)
           held.held = false;
@@ -1078,13 +1102,7 @@
           if (dt > 0) { held.vx = (held.x - px) / dt; held.vy = (held.y - py) / dt; }
           held.rot += held.vx * dt / Math.max(6, held.r) * 0.6;
           this.touch(held, held.x - px);
-          const hit = this.hitStack(held, Math.hypot(held.vx, held.vy));
-          if (hit && hit.type === 'burst') {
-            this.burstMan(hit.man, held.vx, held);
-            this.killBall(held);
-            this.held = null;
-            this.applyCursor();
-          }
+          this.press(held, p.y);
         }
       }
 
@@ -1118,7 +1136,7 @@
           }
           const sy = this.surfaceY(ball.x);
           const ry = ball.stuck // the ball a snowman's head turned into rests barely sunk into the snow
-            ? (sy === Infinity ? Infinity : Math.min(this.clearY(ball.x, ball.r), sy - ball.r + Math.min(0.12 * ball.r, this.edgeY(ball.x) - sy)))
+            ? (sy === Infinity ? Infinity : Math.min(this.clearY(ball.x, ball.r), sy - ball.r + Math.min(0.12 * ball.r, this.edgeY(ball.x) - sy)) + EDGE_SINK * k)
             : this.restY(ball.x, ball.r);
           if (ry === Infinity) ball.contact = false; // rolled off either end: no snow surface to rest on
           const hug = ball.contact && ball.vy > -60 ? ball.r * 0.6 : 0; // a rolling ball stays on the snow instead of being bounced off small steps
@@ -1215,30 +1233,31 @@
       ctx.lineWidth = 1;
       ctx.strokeStyle = col.edge;
       ctx.stroke();
-      if (soft) { // a snowman's balls are round: their lower half falls gently into shade
-        const sh = this.rgb.shade, grad = ctx.createLinearGradient(0, y - r * 0.15, 0, y + r);
-        grad.addColorStop(0, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0)');
-        grad.addColorStop(1, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0.14)');
-        ctx.fillStyle = grad;
+      if (soft) { // a snowman's balls are round: their edge and their lower half fall gently into shade
+        const sh = this.rgb.shade, rim = ctx.createRadialGradient(x, y, r * 0.55, x, y, r), low = ctx.createLinearGradient(0, y - r * 0.15, 0, y + r);
+        rim.addColorStop(0, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0)');
+        rim.addColorStop(1, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0.16)');
+        ctx.fillStyle = rim;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+        low.addColorStop(0, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0)');
+        low.addColorStop(1, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0.1)');
+        ctx.fillStyle = low;
         ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
       }
       ctx.fillStyle = col.grain;
       for (const g of grain) ctx.fillRect(x + g[0] * r - g[2] / 2, y + g[1] * r - g[2] / 2, g[2], g[2]);
     }
 
-    // the soft occlusion a ball casts on the one it sits in: wide and gentle, strongest right under the upper ball
+    // the soft shadow an upper ball casts on the one it sits in: it follows the upper ball's outline, is strongest right at the crease and fades out within half a radius
     shadeUnder(lo, up) {
-      const { ctx } = this, sh = this.rgb.shade, rx = up.r * 1.2;
+      const { ctx } = this, sh = this.rgb.shade, cy = up.y + up.r * 0.14, r0 = up.r * 0.72, r1 = up.r * 1.4;
       ctx.save();
       ctx.beginPath(); ctx.arc(lo.x, lo.y, lo.r, 0, TAU); ctx.clip();
-      ctx.translate(up.x, up.y + up.r * 0.6);
-      ctx.scale(1, 0.72);
-      const grad = ctx.createRadialGradient(0, 0, up.r * 0.2, 0, 0, rx);
-      grad.addColorStop(0, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0.2)');
-      grad.addColorStop(0.55, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0.09)');
+      const grad = ctx.createRadialGradient(up.x, cy, r0, up.x, cy, r1);
+      grad.addColorStop(0, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0.32)');
       grad.addColorStop(1, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0)');
       ctx.fillStyle = grad;
-      ctx.beginPath(); ctx.arc(0, 0, rx, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(up.x, cy, r1, 0, TAU); ctx.fill();
       ctx.restore();
     }
 
