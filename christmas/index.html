@@ -22,7 +22,8 @@
     --snow-flake-dim: #b9bcc4;
     --snow-flake-edge: rgba(110, 140, 190, .34);
     --snow-face: #1c1c1f;
-    --snow-twig: #4a4a4e;
+    --snow-twig: #5a4634;
+    --snow-shade: rgba(60, 90, 140, .12);
     --snow-nose: #d8634a;
     --snow-scarf: #d9553f;
   }
@@ -38,7 +39,8 @@
       --snow-shadow: rgba(0, 0, 0, .35);
       --snow-edge: transparent;
       --snow-flake-edge: rgba(0, 0, 0, .25);
-      --snow-twig: #3a3a3c;
+      --snow-twig: #a58a6a;
+      --snow-shade: rgba(0, 0, 0, .10);
     }
   }
 
@@ -166,7 +168,7 @@
  *   zIndex    画布层级，默认 60
  *
  * 颜色通过 CSS 变量覆盖：--snow / --snow-grain / --snow-shadow / --snow-edge /
- * --snow-flake / --snow-flake-dim / --snow-flake-edge / --snow-face / --snow-twig /
+ * --snow-flake / --snow-flake-dim / --snow-flake-edge / --snow-face / --snow-twig / --snow-shade /
  * --snow-nose / --snow-scarf。
  * 开启「减少动态效果」时只保留静态场景，不飘雪、不自动回雪。
  */
@@ -316,7 +318,8 @@
         flakeDim: get('--snow-flake-dim', '#b9bcc4'),
         flakeEdge: get('--snow-flake-edge', 'rgba(0,0,0,.25)'),
         face: get('--snow-face', '#1c1c1f'),
-        twig: get('--snow-twig', '#3a3a3c'),
+        twig: get('--snow-twig', '#a58a6a'),
+        shade: get('--snow-shade', 'rgba(0,0,0,.10)'),
         nose: get('--snow-nose', '#d8634a'),
         scarf: get('--snow-scarf', '#d9553f'),
       };
@@ -522,7 +525,7 @@
     touch(ball, moved) {
       const ry = this.restY(ball.x, ball.r);
       if (ry === Infinity || ball.y < ry) { ball.contact = false; ball.fresh = true; return false; }
-      const half = 0.9 * ball.r;
+      const half = Math.max(0.9 * ball.r, 40 * this.k); // 吃雪的范围：边缘按余弦缓缓过渡，坡度不超过休止角，滚过的路不会被两侧的雪立刻填平
       const mid = (ball.x - this.rect.left) / this.cw;
       const i0 = Math.max(0, Math.ceil(mid - half / this.cw)), i1 = Math.min(this.n - 1, Math.floor(mid + half / this.cw));
       // 刚落下时只压一个浅坑；之后吃掉多少与横向滚过的距离成正比，原地不动不会越挖越深
@@ -531,8 +534,8 @@
       let taken = 0;
       for (let i = i0; i <= i1; i++) {
         const d = (i + 0.5 - mid) * this.cw;
-        const w = 1 - (d / half) * (d / half);
-        if (w <= 0) continue;
+        if (d >= half || d <= -half) continue;
+        const w = 0.5 * (1 + Math.cos(Math.PI * d / half));
         const take = Math.max(0, Math.min(this.h[i] - 1.2 * this.k, depth * w)); // 留一层薄底：滚过之后还剩一条细线
         this.h[i] -= take;
         taken += take * this.cw;
@@ -948,11 +951,9 @@
       const held = this.held;
       if (held) {
         const p = this.ptr;
-        if (p.x < r.left - 2 || p.x > r.right + 2) {
-          // 拖出输入框两端：手里留不住，雪球顺着边缘滚下去（先松手再让它掉，不会跟着光标瞬移到下面）
-          const dir = p.x < r.left ? -1 : 1;
+        if (p.y > this.groundY + 6) {
+          // 拖到输入框上边界以下：自动掉落（先松手再让它掉，不会跟着光标瞬移到下面）
           held.held = false;
-          held.vx = dir * Math.max(140 * k, Math.abs(held.vx));
           held.vy = Math.min(0, held.vy);
           held.air = 0;
           this.held = null;
@@ -1076,12 +1077,12 @@
     }
 
     // 一块雪：白色圆形 + 颗粒；浅色页面上加一圈淡边和投影
-    snowDisc(x, y, r, grain) {
+    snowDisc(x, y, r, grain, soft) {
       const { ctx, col, dpr } = this;
       ctx.save();
-      ctx.shadowColor = col.shadow;
-      ctx.shadowBlur = 6 * dpr;
-      ctx.shadowOffsetY = 1.5 * dpr;
+      ctx.shadowColor = soft ? col.shade : col.shadow; // 球与球之间只留一层很淡的接触阴影
+      ctx.shadowBlur = 5 * dpr;
+      ctx.shadowOffsetY = dpr;
       ctx.fillStyle = col.snow;
       ctx.beginPath();
       ctx.arc(x, y, r, 0, TAU);
@@ -1113,12 +1114,12 @@
       // 树枝手臂：短短一根，向上抬约 40°，末端三根小手指
       const arms = (ball, alpha) => {
         if (alpha <= 0) return;
-        const rb = ball.r, armLen = clamp(0.45 * rb, 9 * k, 20 * k);
+        const rb = ball.r, armLen = clamp(0.5 * rb, 11 * k, 22 * k);
         const ax = 0.96 * rb, ay = ball.y - 0.22 * rb;
         const bx = ax + Math.cos(0.68) * armLen, by = ay - Math.sin(0.68) * armLen;
         ctx.globalAlpha = alpha;
         ctx.strokeStyle = col.twig;
-        ctx.lineWidth = Math.max(1.2, Math.min(0.08 * rb, 2.4 * k));
+        ctx.lineWidth = Math.max(1.6, Math.min(0.1 * rb, 3 * k));
         ctx.lineCap = 'round';
         ctx.beginPath();
         for (const s of [-1, 1]) {
@@ -1127,7 +1128,7 @@
           ctx.lineTo(ball.x + s * bx, by);
           for (const off of [-0.75, 0, 0.75]) {
             ctx.moveTo(ball.x + s * bx, by);
-            ctx.lineTo(ball.x + s * bx + Math.cos(ang + off) * 0.32 * armLen, by + Math.sin(ang + off) * 0.32 * armLen);
+            ctx.lineTo(ball.x + s * bx + Math.cos(ang + off) * 0.4 * armLen, by + Math.sin(ang + off) * 0.4 * armLen);
           }
         }
         ctx.stroke();
@@ -1136,7 +1137,7 @@
       if (prev) arms(g[prev.arm], 1 - a);
       arms(armBall, a);
 
-      for (const p of g) this.snowDisc(p.x, p.y, p.r, BALL_GRAIN);
+      for (const p of g) this.snowDisc(p.x, p.y, p.r, BALL_GRAIN, true);
 
       // 围巾
       const scarf = (top, alpha) => {
@@ -1208,10 +1209,10 @@
       ctx.strokeStyle = col.twig;
       ctx.lineCap = 'round';
       for (const sd of [-1, 1]) {
-        const rb = armBall.r, len = clamp(0.45 * rb, 9 * k, 20 * k) * 1.2;
+        const rb = armBall.r, len = clamp(0.5 * rb, 11 * k, 22 * k) * 1.2;
         const x = m.x + sd * rb * 1.7, y = this.surfaceY(x) - 4 * k, ang = Math.atan(slopeAt(x));
         const ex = x + Math.cos(ang) * len * 0.5, ey = y + Math.sin(ang) * len * 0.5;
-        ctx.lineWidth = Math.max(1.2, Math.min(0.08 * rb, 2.4 * k));
+        ctx.lineWidth = Math.max(1.6, Math.min(0.1 * rb, 3 * k));
         ctx.beginPath();
         ctx.moveTo(x - Math.cos(ang) * len * 0.5, y - Math.sin(ang) * len * 0.5);
         ctx.lineTo(ex, ey);
@@ -1265,7 +1266,7 @@
       ctx.save();
       ctx.translate(ball.x, ball.y);
       ctx.rotate(ball.rot);
-      this.snowDisc(0, 0, r, BALL_GRAIN);
+      this.snowDisc(0, 0, r, BALL_GRAIN, true);
       if (ball.nose) { // 塌下来的雪人把鼻子粘在了雪球上
         ctx.fillStyle = col.nose;
         ctx.beginPath();
