@@ -160,7 +160,7 @@
  *   5. A snowball hitting a snowman leaves the head as a plain snowball that drops straight down onto the snow and stays
  *      there, while the body and the ball that hit it burst into crumbs; pressing a snowman's head and pushing down
  *      collapses it into a mound with a small peak beside it.
- *   6. Snowballs that roll off either end of the input box fall; a ball in hand dragged below the top edge of the input box stays on the ground; cleared snow slowly builds back up. Snowmen do not grow back.
+ *   6. Snowballs that roll off either end of the input box fall; a ball in hand dragged below the top edge of the input box stays on the ground, and is let go when the cursor goes below the middle of the box; cleared snow slowly builds back up. Snowmen do not grow back.
  *
  * All sizes scale with "input box width / 1045"; 1045 is the pixel width of the input box in the original demo video.
  *
@@ -1075,7 +1075,15 @@
       }
 
       // 5) the held ball follows the cursor and grows when dragged along the snow; a snowman it is pressed down through collapses
-      const held = this.held;
+      let held = this.held;
+      if (held && this.ptr.y > (this.rect.top + this.rect.bottom) / 2) { // dragged below the middle of the input box: it is put down where it is
+        held.held = false;
+        held.vx = held.vy = 0;
+        held.air = 0;
+        this.held = null;
+        this.applyCursor();
+        held = null;
+      }
       if (held) {
         const p = this.ptr;
         this.press(held, p.y);
