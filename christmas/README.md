@@ -18,7 +18,7 @@ Double-click `index.html`, or open it from any static server. No build step, no 
 - Hold a small snowball above a big one (or above a snowman) and release to stack it, up to three tiers.
 - A ball too big to sit steadily, or a fourth tier of any size: the whole stack collapses into a heap with a few crumbs.
 - A snowball that hits a snowman: the head drops back onto the snow as a plain snowball and stays where it lands, while the body and the ball that hit it burst into crumbs; press down on a snowman's head long enough and it collapses into a mound with a small peak beside it. A snowball in hand is carried past snowmen; pressed down through one to the top edge of the input box, it collapses it into a mound.
-- A snowball rolled past either end of the input box falls off; a snowball in hand drops automatically once it is dragged below the top edge of the input box; cleared snow slowly builds back up; a collapsed snowman never grows back.
+- A snowball rolled past either end of the input box falls off; a snowball in hand can be dragged below the top edge of the input box and then stays on the ground; cleared snow slowly builds back up; a collapsed snowman never grows back.
 
 ## Use it on your own input box
 

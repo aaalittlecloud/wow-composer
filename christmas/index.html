@@ -160,7 +160,7 @@
  *   5. A snowball hitting a snowman leaves the head as a plain snowball that drops straight down onto the snow and stays
  *      there, while the body and the ball that hit it burst into crumbs; pressing a snowman's head and pushing down
  *      collapses it into a mound with a small peak beside it.
- *   6. Snowballs that roll off either end of the input box fall; cleared snow slowly builds back up. Snowmen do not grow back.
+ *   6. Snowballs that roll off either end of the input box fall; a ball in hand dragged below the top edge of the input box stays on the ground; cleared snow slowly builds back up. Snowmen do not grow back.
  *
  * All sizes scale with "input box width / 1045"; 1045 is the pixel width of the input box in the original demo video.
  *
@@ -577,7 +577,7 @@
       if (top === Infinity || ball.y + r < top) { ball.contact = false; return false; }
       ball.contact = true;
       if (Math.abs(moved) < 0.01) { ball.y = this.restY(x, r); return true; }
-      const seat = this.groundY + EDGE_SINK * k - r; // it eats its way down to the top edge of the input box
+      const g0 = this.edgeY(x), seat = (g0 === Infinity ? this.groundY : g0) + EDGE_SINK * k - r; // it eats its way down to the top edge of the input box
       ball.y = ball.held ? seat : ball.y + (seat - ball.y) * 0.5;
       const mid = (x - this.rect.left) / this.cw;
       const i0 = Math.max(0, Math.ceil(mid - r / this.cw)), i1 = Math.min(this.n - 1, Math.floor(mid + r / this.cw));
@@ -1074,28 +1074,21 @@
         }
       }
 
-      // 5) the held ball follows the cursor and grows when dragged along the snow; hitting a snowman knocks it down
+      // 5) the held ball follows the cursor and grows when dragged along the snow; a snowman it is pressed down through collapses
       const held = this.held;
       if (held) {
         const p = this.ptr;
         this.press(held, p.y);
-        if (p.y > this.groundY + 6) {
-          // dragged below the top edge of the input box: it drops on its own (released first, so it never teleports after the cursor)
-          held.held = false;
-          held.vy = Math.min(0, held.vy);
-          held.air = 0;
-          this.held = null;
-          this.applyCursor();
-        } else {
-          const follow = 1 - Math.exp(-26 * dt);
-          const px = held.x, py = held.y;
-          held.x += (p.x - held.x) * follow;
-          held.y += (p.y - held.y) * follow;
-          if (dt > 0) { held.vx = (held.x - px) / dt; held.vy = (held.y - py) / dt; }
-          held.rot += held.vx * dt / Math.max(6, held.r) * 0.6;
-          this.touch(held, held.x - px);
-          this.press(held, p.y);
-        }
+        const follow = 1 - Math.exp(-26 * dt);
+        const px = held.x, py = held.y;
+        held.x += (p.x - held.x) * follow;
+        held.y += (p.y - held.y) * follow;
+        const g0 = this.edgeY(held.x); // the cursor may go below the top edge of the input box: the ball then stays on the ground
+        if (g0 !== Infinity) held.y = Math.min(held.y, g0 + EDGE_SINK * this.k - held.r);
+        if (dt > 0) { held.vx = (held.x - px) / dt; held.vy = (held.y - py) / dt; }
+        held.rot += held.vx * dt / Math.max(6, held.r) * 0.6;
+        this.touch(held, held.x - px);
+        this.press(held, p.y);
       }
 
       // 6) balls in flight / rolling
@@ -1233,7 +1226,7 @@
       ctx.fillStyle = grad;
       for (let i = 0; i < n; i++) { // wedges along the lower edge, fading out towards the sides
         const a0 = (0.08 + 0.84 * i / n) * Math.PI, a1 = (0.08 + 0.84 * (i + 1) / n) * Math.PI, w = Math.sin((a0 + a1) / 2);
-        ctx.globalAlpha = 0.18 * w * w;
+        ctx.globalAlpha = 0.11 * w * w;
         ctx.beginPath();
         ctx.arc(up.x, up.y, up.r, a0, a1);
         ctx.arc(up.x, up.y, r0, a1, a0, true);
@@ -1249,7 +1242,7 @@
       ctx.save();
       ctx.beginPath(); ctx.arc(lo.x, lo.y, lo.r, 0, TAU); ctx.clip();
       const grad = ctx.createRadialGradient(up.x, cy, r0, up.x, cy, r1);
-      grad.addColorStop(0, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0.2)');
+      grad.addColorStop(0, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0.13)');
       grad.addColorStop(1, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0)');
       ctx.fillStyle = grad;
       ctx.beginPath(); ctx.arc(up.x, cy, r1, 0, TAU); ctx.fill();
