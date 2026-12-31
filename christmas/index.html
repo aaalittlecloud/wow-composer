@@ -312,6 +312,15 @@
       this.canvas.remove();
     }
 
+    // the rgb components of a CSS colour (rgba() or #rrggbb), for building soft shadows of a chosen strength
+    tone(css) {
+      const m = /rgba?\(([^)]+)\)/.exec(css || '');
+      if (m) { const p = m[1].split(',').map((v) => parseFloat(v)); return [p[0] || 0, p[1] || 0, p[2] || 0]; }
+      const h = /^#([0-9a-f]{6})$/i.exec((css || '').trim());
+      if (h) { const n = parseInt(h[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+      return [60, 90, 140];
+    }
+
     readStyle() {
       const cs = getComputedStyle(this.box);
       const get = (name, fallback) => (cs.getPropertyValue(name) || '').trim() || fallback;
@@ -329,6 +338,7 @@
         nose: get('--snow-nose', '#d8634a'),
         scarf: get('--snow-scarf', '#d9553f'),
       };
+      this.rgb = { shade: this.tone(this.col.shade) };
     }
 
     resize() {
@@ -1021,6 +1031,13 @@
         if (!m.collapsing) {
           const ty = this.surfaceY(m.x);
           m.y = m.y == null ? ty : m.y + (ty - m.y) * (1 - Math.exp(-14 * dt));
+          if (m.y != null) { // a snowman stands in the snow: a collar of it is kept round its foot, so that it never sits on the bare top edge
+            const r0 = m.balls[0].r, need = 0.3 * r0, depth = this.groundY - this.surfaceY(m.x);
+            if (depth < need) {
+              const sigma = 0.62 * r0;
+              this.pile((m.x - r.left) / this.cw - 0.5, (need - depth) * sigma * Math.sqrt(TAU) * Math.min(1, dt * 8), sigma);
+            }
+          }
         }
         const c = m.collapsing;
         if (c) {
@@ -1174,6 +1191,7 @@
       ctx.clip('evenodd');
       for (const m of this.men) if (m.alive && m.y != null) this.drawMan(m);
       this.drawLayer();
+      for (const m of this.men) if (m.alive && !m.collapsing && m.y != null) this.drawFoot(m);
       for (const m of this.men) if (m.alive && m.collapsing && m.y != null) this.drawRemnants(m);
       for (const ball of this.balls) if (!ball.held && !ball.gone) this.drawBall(ball);
       this.drawDebris();
@@ -1197,8 +1215,48 @@
       ctx.lineWidth = 1;
       ctx.strokeStyle = col.edge;
       ctx.stroke();
+      if (soft) { // a snowman's balls are round: their lower half falls gently into shade
+        const sh = this.rgb.shade, grad = ctx.createLinearGradient(0, y - r * 0.15, 0, y + r);
+        grad.addColorStop(0, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0)');
+        grad.addColorStop(1, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0.14)');
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+      }
       ctx.fillStyle = col.grain;
       for (const g of grain) ctx.fillRect(x + g[0] * r - g[2] / 2, y + g[1] * r - g[2] / 2, g[2], g[2]);
+    }
+
+    // the soft occlusion a ball casts on the one it sits in: wide and gentle, strongest right under the upper ball
+    shadeUnder(lo, up) {
+      const { ctx } = this, sh = this.rgb.shade, rx = up.r * 1.2;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(lo.x, lo.y, lo.r, 0, TAU); ctx.clip();
+      ctx.translate(up.x, up.y + up.r * 0.6);
+      ctx.scale(1, 0.72);
+      const grad = ctx.createRadialGradient(0, 0, up.r * 0.2, 0, 0, rx);
+      grad.addColorStop(0, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0.2)');
+      grad.addColorStop(0.55, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0.09)');
+      grad.addColorStop(1, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(0, 0, rx, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+
+    // the soft shadow a snowman casts on the snow round its foot
+    drawFoot(m) {
+      const { ctx } = this, sh = this.rgb.shade, r0 = m.balls[0].r, k = this.k;
+      const y = this.surfaceY(m.x);
+      if (y === Infinity) return;
+      const rx = r0 * 1.05, ry = Math.max(3 * k, r0 * 0.16);
+      ctx.save();
+      ctx.translate(m.x, y + ry * 0.3);
+      ctx.scale(1, ry / rx);
+      const grad = ctx.createRadialGradient(0, 0, rx * 0.25, 0, 0, rx);
+      grad.addColorStop(0, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0.24)');
+      grad.addColorStop(1, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(0, 0, rx, 0, TAU); ctx.fill();
+      ctx.restore();
     }
 
     // a collapsing snowman: the lower balls have already melted into the mound; for one more frame the head, with its scarf, is still sinking into it
@@ -1273,7 +1331,11 @@
       ctx.scale(1 + squash * 0.6, 1 - squash);
       ctx.translate(-m.x, -m.y);
 
-      for (const p of g) this.snowDisc(p.x, p.y, p.r, BALL_GRAIN, true);
+      for (let i = 0; i < g.length; i++) {
+        const p = g[i];
+        this.snowDisc(p.x, p.y, p.r, BALL_GRAIN, true);
+        if (i + 1 < g.length) this.shadeUnder(p, g[i + 1]); // the lower ball is shaded where the upper one sinks into it
+      }
 
       // twig arms: short, raised about 40°, with three little fingers. They start a little way inside the ball and sit on its upper half:
       // about level with its middle on a two-tier snowman, just under the scarf on a three-tier one

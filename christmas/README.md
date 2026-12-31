@@ -51,6 +51,7 @@ christmas/
 - The snow layer is a one-dimensional height field, one thickness per column, with angle-of-repose slumping and corner rounding.
 - A snowball is a circle with area; when it rolls over snow, 30% of the snow it eats becomes its own volume.
 - A snowman is a stack of two or three balls; a collapsed snowman never regrows.
+- A snowman always stands in a collar of snow at its foot, so that it never sits on the bare top edge; the collar is piled up again if a ball rolls through it.
 
 ## Known differences
 
