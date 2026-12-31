@@ -1223,13 +1223,33 @@
       for (const g of grain) ctx.fillRect(x + g[0] * r - g[2] / 2, y + g[1] * r - g[2] / 2, g[2], g[2]);
     }
 
+    // the lower rim of an upper ball shades gently into the crease, so that the crease reads as a soft fold and not as one disc laid on another
+    shadeRim(up) {
+      const { ctx } = this, sh = this.rgb.shade, n = 20, r0 = up.r * 0.8;
+      const grad = ctx.createRadialGradient(up.x, up.y, r0, up.x, up.y, up.r);
+      grad.addColorStop(0, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0)');
+      grad.addColorStop(1, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',1)');
+      ctx.save();
+      ctx.fillStyle = grad;
+      for (let i = 0; i < n; i++) { // wedges along the lower edge, fading out towards the sides
+        const a0 = (0.08 + 0.84 * i / n) * Math.PI, a1 = (0.08 + 0.84 * (i + 1) / n) * Math.PI, w = Math.sin((a0 + a1) / 2);
+        ctx.globalAlpha = 0.18 * w * w;
+        ctx.beginPath();
+        ctx.arc(up.x, up.y, up.r, a0, a1);
+        ctx.arc(up.x, up.y, r0, a1, a0, true);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     // the soft shadow an upper ball casts on the one it sits in, as in the original: it follows the upper ball's outline and fades out within a third of a radius
     shadeUnder(lo, up) {
-      const { ctx } = this, sh = this.rgb.shade, cy = up.y + up.r * 0.12, r0 = up.r * 0.9, r1 = up.r * 1.32;
+      const { ctx } = this, sh = this.rgb.shade, cy = up.y + up.r * 0.12, r0 = up.r * 0.86, r1 = up.r * 1.2;
       ctx.save();
       ctx.beginPath(); ctx.arc(lo.x, lo.y, lo.r, 0, TAU); ctx.clip();
       const grad = ctx.createRadialGradient(up.x, cy, r0, up.x, cy, r1);
-      grad.addColorStop(0, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0.3)');
+      grad.addColorStop(0, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0.2)');
       grad.addColorStop(1, 'rgba(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ',0)');
       ctx.fillStyle = grad;
       ctx.beginPath(); ctx.arc(up.x, cy, r1, 0, TAU); ctx.fill();
@@ -1311,6 +1331,7 @@
       for (let i = 0; i < g.length; i++) {
         const p = g[i];
         this.snowDisc(p.x, p.y, p.r, BALL_GRAIN, true);
+        if (i > 0) this.shadeRim(p); // the upper ball's lower rim shades into the crease
         if (i + 1 < g.length) this.shadeUnder(p, g[i + 1]); // the lower ball is shaded where the upper one sinks into it
       }
 
