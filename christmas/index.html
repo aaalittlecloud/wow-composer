@@ -160,7 +160,8 @@
  *      is too big to sit, or a fourth tier (of any size), collapses the stack into a mound with a few crumbs.
  *   5. A snowball hitting a snowman leaves the head as a plain snowball that drops straight down onto the snow and stays
  *      there, while the body and the ball that hit it burst into crumbs; pressing a snowman's head and pushing down
- *      collapses it into a mound with a small peak beside it.
+ *      collapses it into a mound with a small peak beside it. A ball in hand is carried past or through snowmen without
+ *      touching them; pressed down through one, from above its head to the top edge of the input box, it collapses it.
  *   6. Snowballs that roll off either end of the input box fall; a ball in hand dragged below the top edge of the input box stays on the ground, and is let go only at the two ends, when the cursor goes below the middle of the box there; cleared snow slowly builds back up. Snowmen do not grow back.
  *
  * All sizes scale with "input box width / 1045"; 1045 is the pixel width of the input box in the original demo video.
@@ -889,9 +890,12 @@
     // a held ball is carried past snowmen without knocking them down: only a free ball does that. Pressing it down through a snowman, from its head to the top edge of the input box, collapses the snowman into a mound (as in the original)
     press(held, pointerY) {
       let on = null;
-      for (const m of this.men) {
-        if (!m.alive || m.collapsing || m.y == null) continue;
-        if (this.over(held, this.manGeom(m)[m.balls.length - 1])) { on = m; break; }
+      if (pointerY <= this.groundY) { // a press starts when the ball comes down onto a snowman's head from above; a ball dragged through one never touches it
+        for (const m of this.men) {
+          if (!m.alive || m.collapsing || m.y == null) continue;
+          const top = this.manGeom(m)[m.balls.length - 1];
+          if (held.y < top.y && this.over(held, top)) { on = m; break; }
+        }
       }
       if (on) held.push = on;
       const m = held.push;
@@ -1059,14 +1063,10 @@
         }
       }
 
-      // 4) snowmen follow the snow surface under them; a collapsing one stays put while its mound forms
+      // 4) snowmen settle; a collapsing one stays put while its mound forms
       for (const m of this.men) {
         m.fadeT += dt;
         for (const b of m.balls) if (b.from) { b.t += dt; if (b.t >= SETTLE) b.from = null; }
-        if (!m.collapsing) {
-          const ty = this.surfaceY(m.x);
-          m.y = m.y == null ? ty : m.y + (ty - m.y) * (1 - Math.exp(-14 * dt));
-        }
         const c = m.collapsing;
         if (c) {
           const first = c.t === 0;
@@ -1114,6 +1114,9 @@
         this.touch(held, held.x - px);
         this.press(held, p.y);
       }
+
+      // snowmen stand on the snow surface under them: when the ball in hand has just rolled it away, they drop at once
+      for (const m of this.men) if (m.alive && !m.collapsing) m.y = this.surfaceY(m.x);
 
       // 6) balls in flight / rolling
       const G = this.gravity;
