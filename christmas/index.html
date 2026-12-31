@@ -154,6 +154,7 @@
  * Behaviour:
  *   1. The top edge of the input box starts bare; snowflakes fall and slowly build a layer of snow.
  *   2. Press on the snow to scoop a snowball; drag it along the surface and it eats the snow it rolls over and grows.
+ *      Only a ball in hand eats snow: one that has been let go just rests where it lands.
  *   3. Release to throw it with the cursor's velocity; a ball that lands on the snow bursts into a mound and sprays crumbs.
  *   4. Drop a small snowball on top of a big one (or a snowman) and it becomes a snowman: up to three tiers. A ball that
  *      is too big to sit, or a fourth tier (of any size), collapses the stack into a mound with a few crumbs.
@@ -570,7 +571,7 @@
       return ball;
     }
 
-    // a ball on the snow. One that stands still rests in it; one that rolls sits on the top edge of the input box and eats the snow inside its own body, so that the path behind it is bare. moved = horizontal distance rolled this frame
+    // a ball on the snow. One that stands still, or one that has been let go, rests in it; a ball in hand that is dragged along sits on the top edge of the input box and eats the snow inside its own body, so that the path behind it is bare. moved = horizontal distance dragged this frame
     touch(ball, moved) {
       const k = this.k, r = ball.r, x = ball.x;
       const top = Math.min(this.surfaceY(x - 0.7 * r), this.surfaceY(x), this.surfaceY(x + 0.7 * r)); // the highest snow under the ball
@@ -1143,9 +1144,9 @@
             if (ball.stuck) { ball.vx = 0; ball.vy = 0; ball.contact = true; ball.y = ry; continue; } // ... and stays where it lands
             const a = this.surfaceY(ball.x - 3), b = this.surfaceY(ball.x + 3);
             const slope = a === Infinity ? -1 : b === Infinity ? 1 : clamp((b - a) / 6, -1, 1); // > 0: lower on the right; past an end the snow drops away
-            ball.vx += G * slope * sdt * 0.5;
-            ball.vy = 0; // while touching the snow the height is set by the surface alone (see touch): the pit it digs cannot launch it
-            this.touch(ball, ball.vx * sdt);
+            if (ball.vx) ball.vx += G * slope * sdt * 0.5; // a ball that is already rolling follows the slope; one at rest stays where it was put down
+            ball.vy = 0; // while touching the snow the height is set by the surface alone (see touch)
+            this.touch(ball, 0); // only a ball in hand eats snow: one that has been let go just rests on it
           }
         }
         if (ball.contact) {
