@@ -50,7 +50,7 @@ christmas/
 - The snow layer lies on the flat part of the input box's top edge only: it stops where the rounded corners begin. Balls follow the top outline round the corners and roll off the side. The corner radius is read from the element's computed style.
 - The snow layer is a one-dimensional height field, one thickness per column, with angle-of-repose slumping and corner rounding.
 - A snowball is a circle with area. A ball in hand that is dragged along sits on the top edge of the input box and eats the snow inside its own body, so the path behind it is bare; half of the snow it eats becomes its own volume. A ball that stands still, or one that has been let go, rests in the snow. A snowball grows up to a largest radius of 50 px times the size scale; the biggest ball in the original video is about 45 px in radius.
-- Balls and snowmen rest a little lower than the top edge of the input box, so that they never seem to hover on it.
+- The head of a knocked-down snowman rests a little sunk into plain snow; dropped onto a heap, it sinks through it to the top edge of the input box, as in the original.
 - A held ball is carried past or through snowmen without touching them; pressing it down through a snowman, from above its head to the top edge of the input box, collapses the snowman into a mound. A snowman stands on the snow surface under it and drops at once when that snow is rolled away.
 - A snowman is a stack of two or three balls; a collapsed snowman never regrows.
 
