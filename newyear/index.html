@@ -163,7 +163,7 @@
  *      a strobe. A third of the fireworks are small and distant.
  *   2. The colours are the flame colours of seven metal salts: sodium, strontium, calcium, barium, copper, potassium
  *      and magnesium.
- *   3. On New Year's Day a show of about 35 seconds goes off by itself when the page opens: nine flights of shells,
+ *   3. On New Year's Day a show of about 15 seconds goes off by itself when the page opens: seven flights of shells,
  *      from distant ones to the finale.
  *   4. Nothing is ever drawn in front of the input box. With "reduce motion" enabled in the system, only a still
  *      firework is drawn, one for each character typed.
@@ -191,29 +191,24 @@
   const SPREAD = 165;         // px (times the size scale) the sparks of a full-size firework spread to
   const MAX_SHELLS = 10;      // rising at once
   const MAX_SPARKS = 1600;
-  // New Year's Day show: nine flights of shells, fired in quick irregular succession with a pause between flights.
+  // New Year's Day show: seven flights of shells in fifteen seconds, fired in quick irregular succession with a short pause between flights.
   // [second, place along the box 0-1, shape, colour, size, height 0 (high) to 1 (low)]
   const SHOW = [
-    // 1. far away: small shells scattered along the horizon
-    [0.3, 0.2, 'peony', 1, 0.5, 0.78], [0.6, 0.63, 'chrysanthemum', 4, 0.55, 0.7], [0.95, 0.86, 'peony', 5, 0.48, 0.76], [1.25, 0.4, 'peony', 0, 0.45, 0.82], [1.6, 0.08, 'strobe', 6, 0.5, 0.8], [1.9, 0.72, 'chrysanthemum', 3, 0.5, 0.74],
-    // 2. closer: a peony, a willow, a chrysanthemum
-    [4.2, 0.28, 'peony', 4, 0.9, 0.42], [4.6, 0.7, 'willow', 0, 0.85, 0.3], [5.05, 0.48, 'chrysanthemum', 1, 0.8, 0.42], [4.85, 0.93, 'peony', 3, 0.45, 0.8],
-    // 3. colour: three big ones and two small ones behind
-    [7.6, 0.15, 'chrysanthemum', 5, 0.85, 0.34], [7.9, 0.46, 'peony', 0, 0.95, 0.22], [8.2, 0.8, 'chrysanthemum', 4, 0.8, 0.4], [7.75, 0.3, 'peony', 1, 0.45, 0.82], [8.05, 0.63, 'strobe', 6, 0.5, 0.78],
-    // 4. a palm in the middle, a peony and a strobe beside it
-    [11.0, 0.42, 'palm', 0, 1.0, 0.75], [11.4, 0.78, 'peony', 1, 0.8, 0.4], [11.75, 0.12, 'strobe', 6, 0.8, 0.45], [11.2, 0.95, 'peony', 4, 0.45, 0.8],
-    // 5. two willows with small ones between
-    [14.6, 0.22, 'willow', 0, 0.95, 0.25], [14.85, 0.8, 'willow', 0, 0.9, 0.3], [15.1, 0.5, 'peony', 4, 0.6, 0.7], [15.35, 0.36, 'peony', 5, 0.45, 0.8], [15.5, 0.66, 'strobe', 6, 0.45, 0.82],
-    // 6. a sweep across the sky, left to right
-    [18.2, 0.1, 'chrysanthemum', 1, 0.8, 0.36], [18.5, 0.3, 'peony', 0, 0.8, 0.32], [18.8, 0.5, 'chrysanthemum', 4, 0.85, 0.3], [19.1, 0.7, 'peony', 5, 0.8, 0.34], [19.4, 0.9, 'chrysanthemum', 3, 0.8, 0.38], [18.65, 0.2, 'strobe', 6, 0.45, 0.8], [19.25, 0.8, 'peony', 1, 0.45, 0.8],
-    // 7. the climax: the big one, a willow, a chrysanthemum
-    [22.0, 0.34, 'peony', 1, 1.25, 0.18], [22.45, 0.76, 'willow', 0, 1.05, 0.22], [22.8, 0.54, 'chrysanthemum', 3, 0.9, 0.4], [22.25, 0.06, 'peony', 5, 0.45, 0.8], [22.7, 0.94, 'peony', 4, 0.45, 0.78], [23.2, 0.2, 'strobe', 6, 0.6, 0.7],
-    // 8. a palm, a strobe, a peony
-    [26.0, 0.6, 'palm', 0, 1.0, 0.75], [26.5, 0.25, 'strobe', 6, 0.9, 0.4], [26.9, 0.82, 'peony', 0, 0.8, 0.45], [26.7, 0.45, 'peony', 4, 0.45, 0.82],
-    // 9. the finale: the biggest ones high, small ones far out, and a last palm
-    [30.0, 0.5, 'peony', 1, 1.3, 0.15], [30.3, 0.2, 'chrysanthemum', 0, 1.0, 0.25], [30.55, 0.8, 'chrysanthemum', 4, 1.0, 0.25], [30.9, 0.35, 'willow', 0, 1.0, 0.22], [31.2, 0.68, 'willow', 0, 1.0, 0.25], [31.6, 0.5, 'strobe', 6, 1.1, 0.3],
-    [30.2, 0.06, 'peony', 5, 0.45, 0.8], [30.9, 0.94, 'peony', 3, 0.45, 0.78], [31.4, 0.5, 'peony', 0, 0.5, 0.82],
-    [32.6, 0.5, 'palm', 0, 1.1, 0.7],
+    // 1. three across the sky, small ones behind
+    [0.3, 0.24, 'peony', 4, 0.85, 0.42], [0.55, 0.52, 'chrysanthemum', 1, 0.8, 0.34], [0.85, 0.78, 'peony', 0, 0.85, 0.4], [0.4, 0.38, 'peony', 1, 0.45, 0.8], [0.7, 0.1, 'strobe', 6, 0.45, 0.8], [1.05, 0.92, 'chrysanthemum', 5, 0.48, 0.76], [1.3, 0.64, 'peony', 3, 0.45, 0.82],
+    // 2. a willow, a chrysanthemum, a peony
+    [1.9, 0.18, 'willow', 0, 0.9, 0.26], [2.25, 0.6, 'chrysanthemum', 5, 0.85, 0.36], [2.65, 0.84, 'peony', 1, 0.8, 0.42], [2.1, 0.4, 'peony', 4, 0.45, 0.8], [2.45, 0.72, 'strobe', 6, 0.45, 0.78], [2.9, 0.06, 'peony', 0, 0.45, 0.82],
+    // 3. a sweep from left to right
+    [3.5, 0.1, 'chrysanthemum', 1, 0.8, 0.36], [3.72, 0.3, 'peony', 0, 0.8, 0.32], [3.94, 0.5, 'chrysanthemum', 4, 0.85, 0.3], [4.16, 0.7, 'peony', 5, 0.8, 0.34], [4.38, 0.9, 'chrysanthemum', 3, 0.8, 0.38], [3.6, 0.2, 'strobe', 6, 0.45, 0.8], [4.05, 0.6, 'peony', 1, 0.45, 0.8], [4.5, 0.4, 'peony', 4, 0.45, 0.82], [4.7, 0.82, 'strobe', 6, 0.45, 0.78],
+    // 4. a palm, a willow, a strobe
+    [5.2, 0.4, 'palm', 0, 1.0, 0.75], [5.6, 0.76, 'willow', 0, 0.9, 0.28], [6.0, 0.14, 'strobe', 6, 0.85, 0.42], [5.4, 0.94, 'peony', 3, 0.45, 0.8], [5.8, 0.58, 'chrysanthemum', 1, 0.48, 0.76], [6.2, 0.28, 'peony', 5, 0.45, 0.82], [6.4, 0.66, 'peony', 4, 0.45, 0.8],
+    // 5. the climax: the big one in the middle, two beside it, a willow
+    [6.9, 0.5, 'peony', 1, 1.25, 0.18], [7.25, 0.2, 'chrysanthemum', 4, 0.95, 0.28], [7.55, 0.8, 'chrysanthemum', 0, 0.95, 0.28], [7.9, 0.34, 'willow', 0, 0.95, 0.24], [7.1, 0.06, 'peony', 5, 0.45, 0.8], [7.4, 0.94, 'peony', 3, 0.45, 0.78], [7.7, 0.64, 'strobe', 6, 0.5, 0.8], [8.1, 0.16, 'peony', 0, 0.45, 0.82],
+    // 6. two willows, a peony, a chrysanthemum, a strobe
+    [8.8, 0.26, 'willow', 0, 0.95, 0.25], [9.1, 0.72, 'willow', 0, 0.95, 0.28], [9.4, 0.48, 'peony', 4, 0.9, 0.36], [9.7, 0.88, 'chrysanthemum', 1, 0.8, 0.4], [9.95, 0.1, 'strobe', 6, 0.85, 0.44], [8.95, 0.56, 'peony', 1, 0.45, 0.8], [9.25, 0.38, 'peony', 5, 0.45, 0.82], [9.55, 0.66, 'chrysanthemum', 3, 0.48, 0.78], [9.85, 0.3, 'strobe', 6, 0.45, 0.8],
+    // 7. the finale: the biggest ones high, small ones far out, and a last palm
+    [10.5, 0.5, 'peony', 1, 1.3, 0.15], [10.8, 0.2, 'chrysanthemum', 0, 1.0, 0.25], [11.05, 0.8, 'chrysanthemum', 4, 1.0, 0.25], [11.35, 0.35, 'willow', 0, 1.0, 0.22], [11.6, 0.68, 'willow', 0, 1.0, 0.25], [11.85, 0.5, 'strobe', 6, 1.1, 0.3], [12.1, 0.5, 'palm', 0, 1.1, 0.7],
+    [10.65, 0.06, 'peony', 5, 0.45, 0.8], [11.2, 0.94, 'peony', 3, 0.45, 0.78], [11.75, 0.12, 'peony', 0, 0.5, 0.82], [11.95, 0.88, 'strobe', 6, 0.45, 0.8],
   ];
 
   class NewYearBox {
