@@ -49,7 +49,6 @@
 
   /* Input box */
   .composer {
-    position: relative;
     width: 100%;
     max-width: 760px;
     background: var(--box);
@@ -63,7 +62,7 @@
     width: 100%;
     min-height: 72px;
     max-height: 180px;
-    padding: 12px 36px 4px 20px;
+    padding: 12px 20px 4px;
     border: 0;
     outline: 0;
     resize: none;
@@ -88,16 +87,16 @@
   .tool.plus { width: 26px; height: 26px; border: 1px solid var(--line-strong); }
   .grow { flex: 1; }
 
-  /* Close button */
+  /* Close button: a snowflake in the top-right corner of the page */
   .close {
-    position: absolute; top: 6px; right: 8px;
-    width: 22px; height: 22px; padding: 0;
+    position: fixed; top: 14px; right: 18px; z-index: 70;
+    width: 32px; height: 32px; padding: 0;
     display: grid; place-items: center;
     border: 0; border-radius: 50%;
-    background: transparent; color: var(--muted);
-    cursor: pointer;
+    background: transparent; color: var(--fg);
+    opacity: .8; cursor: pointer;
   }
-  .close:hover { background: rgba(128, 128, 128, .16); color: var(--fg); }
+  .close:hover { opacity: 1; background: rgba(128, 128, 128, .16); }
 </style>
 </head>
 <body>
@@ -121,11 +120,12 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 10v4M8.5 7v10M12 4.5v15M15.5 7v10M19 10v4"/></svg>
       </button>
     </div>
-    <button class="close" id="close" type="button" aria-label="Close">
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-    </button>
   </div>
 </main>
+
+<button class="close" id="close" type="button" aria-label="Close" title="Close">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M3.34 7l17.32 10M20.66 7L3.34 17"/><path d="M12 5.5l-2-2M12 5.5l2-2M12 18.5l-2 2M12 18.5l2 2M5.6 8.2l-.4-2.8M5.6 8.2l-2.8.4M18.4 15.8l.4 2.8M18.4 15.8l2.8-.4M18.4 8.2l.4-2.8M18.4 8.2l2.8.4M5.6 15.8l-.4 2.8M5.6 15.8l-2.8-.4"/></svg>
+</button>
 
 <script>
 /*

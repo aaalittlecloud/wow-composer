@@ -19,7 +19,7 @@ Double-click `index.html`, or open it from any static server. No build step, no 
 - A ball too big to sit steadily, or a fourth tier of any size: the whole stack collapses into a heap with a few crumbs.
 - A snowball that hits a snowman: the head drops back onto the snow as a plain snowball and stays where it lands, while the body and the ball that hit it burst into crumbs; press down on a snowman's head long enough and it collapses into a mound with a small peak beside it. A snowball in hand is carried past or through snowmen without touching them; pressed down through one, from above its head to the top edge of the input box, it collapses it into a mound. When the snow under a snowman is rolled away, it drops at once.
 - A snowball rolled past either end of the input box falls off; a snowball in hand can be dragged below the top edge of the input box and then stays on the ground: it is let go only at the two ends, when the cursor goes below the middle of the box there; cleared snow slowly builds back up; a collapsed snowman never grows back.
-- A small × in the top-right corner of the input box dismisses the snow.
+- A snowflake in the top-right corner of the page dismisses the snow.
 
 ## Use it on your own input box
 
