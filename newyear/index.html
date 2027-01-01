@@ -190,7 +190,7 @@
   const RISE = 0.42;          // seconds a shell takes to rise
   const SPREAD = 165;         // px (times the size scale) the sparks of a full-size firework spread to
   const MAX_SHELLS = 10;      // rising at once
-  const MAX_SPARKS = 2400;
+  const MAX_SPARKS = 1600;
   // New Year's Day show: five flights of shells, fired in quick irregular succession with a pause between flights.
   // [second, place along the box 0-1, shape, colour, size, height 0 (high) to 1 (low)]
   const SHOW = [
@@ -225,6 +225,7 @@
       this.composing = false;
       this.dirty = false;
       this.off = [];
+      this.heads = new Map(); // the head picture of each colour
 
       const canvas = document.createElement('canvas');
       canvas.setAttribute('aria-hidden', 'true');
@@ -266,8 +267,9 @@
     }
 
     resize() {
-      this.dpr = Math.min(2, window.devicePixelRatio || 1);
       this.W = window.innerWidth; this.H = window.innerHeight;
+      // a firework is a soft glow, so on a large or dense screen the canvas is kept at a sensible size and stretched by CSS
+      this.dpr = Math.min(window.devicePixelRatio || 1, 2, Math.max(0.75, Math.sqrt(4e6 / (this.W * this.H))));
       this.canvas.width = Math.round(this.W * this.dpr);
       this.canvas.height = Math.round(this.H * this.dpr);
     }
@@ -392,9 +394,9 @@
         p.x += p.vx * dt; p.y += p.vy * dt;
         p.life -= dt;
         p.trail.push(p.x, p.y);
-        if (p.trail.length > p.keep) p.trail.splice(0, p.trail.length - p.keep);
+        if (p.trail.length > p.keep + 48) p.trail.splice(0, p.trail.length - p.keep); // trimmed now and then, not every frame
         if (p.comet) { // a palm arm sheds a plume of small sparks along its path
-          for (p.shed -= dt; p.shed <= 0 && this.sparks.length < MAX_SPARKS; p.shed += 0.014) {
+          for (p.shed -= dt; p.shed <= 0 && this.sparks.length < MAX_SPARKS; p.shed += 0.018) {
             const life = rand(0.6, 1.0);
             this.sparks.push({
               x: p.x, y: p.y, vx: rand(-20, 20), vy: rand(-20, 20), life, max: life, color: p.color, drag: 2.5, fall: 70,
@@ -418,19 +420,8 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
       if (!r.visible) return;
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, 0, W, H);
-      // the input box itself, with its rounded corners, is cut out: nothing is ever drawn in front of its face
-      ctx.moveTo(r.left + R, r.top);
-      ctx.arcTo(r.right, r.top, r.right, r.bottom, R);
-      ctx.arcTo(r.right, r.bottom, r.left, r.bottom, R);
-      ctx.arcTo(r.left, r.bottom, r.left, r.top, R);
-      ctx.arcTo(r.left, r.top, r.right, r.top, R);
-      ctx.closePath();
-      ctx.clip('evenodd');
       ctx.globalCompositeOperation = 'lighter';
-      ctx.lineCap = 'round';
+      ctx.lineCap = 'butt';
       for (const f of this.flashes) { // the glow of a burst: smaller and fainter for a distant shell
         const rad = 70 * k * f.size;
         const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, rad);
@@ -445,39 +436,57 @@
         ctx.globalAlpha = 0.95; ctx.fillStyle = '#fff';
         ctx.beginPath(); ctx.arc(s.x, y, Math.max(1, 1.6 * k * far), 0, TAU); ctx.fill();
       }
-      for (const p of this.sparks) { // a spark: a trail that fades towards its start, a coloured head and a white core
-        const left = p.life / p.max, tr = p.trail, n = tr.length;
+      for (const p of this.sparks) { // a spark: a trail, a coloured head and a white core
+        const left = p.life / p.max, tr = p.trail, n = Math.min(tr.length, p.keep), o = tr.length - n;
         let a = clamp(left / 0.5, 0, 1); // full until the last half of its life
         if (left < 0.4) a *= 0.65 + 0.35 * Math.sin(p.life * 60 + p.twinkle); // then it flickers as it burns out
         if (p.strobe) a *= Math.sin(p.life * 38 + p.twinkle) > 0.1 ? 1 : 0.04; // a strobe star blinks on and off
         a *= p.dim; // a distant shell is dimmer
-
-        ctx.strokeStyle = p.color; ctx.lineWidth = p.size;
-        ctx.globalAlpha = a * 0.3;
-        ctx.beginPath(); ctx.moveTo(tr[0], tr[1]);
-        for (let j = 2; j < n; j += 2) ctx.lineTo(tr[j], tr[j + 1]);
-        ctx.stroke();
-        if (n > 6) {
-          ctx.globalAlpha = a * 0.5;
-          ctx.beginPath(); ctx.moveTo(tr[n - 6], tr[n - 5]);
-          for (let j = n - 4; j < n; j += 2) ctx.lineTo(tr[j], tr[j + 1]);
+        if (n > 4) { // its trail
+          ctx.strokeStyle = p.color; ctx.lineWidth = p.size;
+          ctx.globalAlpha = a * 0.4;
+          ctx.beginPath(); ctx.moveTo(tr[o], tr[o + 1]);
+          for (let j = o + 2; j < o + n; j += 2) ctx.lineTo(tr[j], tr[j + 1]);
           ctx.stroke();
         }
-        ctx.globalAlpha = a; ctx.fillStyle = p.color;
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, TAU); ctx.fill();
-        ctx.globalAlpha = a * 0.9; ctx.fillStyle = '#fff';
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 0.45, 0, TAU); ctx.fill();
+        ctx.globalAlpha = a; // its head: a small picture drawn once per colour and then stamped
+        ctx.drawImage(this.head(p.color), p.x - p.size, p.y - p.size, p.size * 2, p.size * 2);
       }
-      ctx.restore();
+      // the input box itself, with its rounded corners, is erased: nothing is ever drawn in front of its face
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      ctx.moveTo(r.left + R, r.top);
+      ctx.arcTo(r.right, r.top, r.right, r.bottom, R);
+      ctx.arcTo(r.right, r.bottom, r.left, r.bottom, R);
+      ctx.arcTo(r.left, r.bottom, r.left, r.top, R);
+      ctx.arcTo(r.left, r.top, r.right, r.top, R);
+      ctx.closePath();
+      ctx.fill();
     }
 
+    // a star's head: a coloured disc with a white core, drawn once per colour and then stamped
+    head(color) {
+      let c = this.heads.get(color);
+      if (!c) {
+        c = document.createElement('canvas');
+        c.width = c.height = 16;
+        const g = c.getContext('2d');
+        g.fillStyle = color;
+        g.beginPath(); g.arc(8, 8, 8, 0, TAU); g.fill();
+        g.fillStyle = '#fff';
+        g.beginPath(); g.arc(8, 8, 3.6, 0, TAU); g.fill();
+        this.heads.set(color, c);
+      }
+      return c;
+    }
     /* ---------- per frame ---------- */
 
     frame(now) {
       this.raf = requestAnimationFrame(this.frame);
       const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
       this.last = now;
-      this.measure();
+      // the box is measured on resize and whenever a firework is launched, not every frame
       if (!this.rect.visible) return;
       this.step(dt);
       const busy = this.shells.length > 0 || this.sparks.length > 0 || this.flashes.length > 0;
