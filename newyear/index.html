@@ -340,8 +340,8 @@
       const ball = () => Math.sqrt(1 - rand(-1, 1) ** 2); // stars spread evenly over a sphere, all leaving at one speed: seen from the side, a bright rim and a sparser middle
       if (shape === 'willow') { // long-burning gold stars that keep falling after the burst has faded
         for (let i = 0; i < n(64); i++) this.star(s, rand(0, TAU), V * rand(0.5, 1), rand(1.9, 2.4), s.color, { drag: 1.3, fall: 170, size: 1.2 });
-      } else if (shape === 'palm') { // a few thick arms that shoot up, spread out and arch over
-        for (let i = 0; i < 6; i++) this.star(s, -Math.PI / 2 + (i - 2.5) * 0.24 + rand(-0.06, 0.06), V * rand(1.3, 1.55), rand(2.0, 2.4), s.color, { drag: 0.9, fall: 260, size: 4, keep: 110 });
+      } else if (shape === 'palm') { // a few arms that shoot up, spread out and arch over, each shedding a plume of sparks
+        for (let i = 0; i < 7; i++) this.star(s, -Math.PI / 2 + (i - 3) * 0.27 + rand(-0.1, 0.1), V * rand(1.1, 1.6), rand(2.0, 2.4), s.color, { drag: 0.9, fall: 260, size: 2, keep: 6, comet: true, shed: 0 });
       } else if (shape === 'strobe') { // a cloud of small stars that blink on and off as they drift down
         for (let i = 0; i < n(150); i++) this.star(s, rand(0, TAU), V * rand(0.3, 1) * ball(), rand(1.4, 2.2), s.color, { drag: 1.3, fall: 170, size: 1.8, keep: 6, strobe: true });
       } else if (shape === 'crossette') { // eight stars fly out in a ring and then each splits into four
@@ -408,6 +408,15 @@
         p.life -= dt;
         p.trail.push(p.x, p.y);
         if (p.trail.length > p.keep) p.trail.splice(0, p.trail.length - p.keep);
+        if (p.comet) { // a palm arm sheds a plume of small sparks along its path
+          for (p.shed -= dt; p.shed <= 0 && this.sparks.length < MAX_SPARKS; p.shed += 0.014) {
+            const life = rand(1.0, 1.5);
+            this.sparks.push({
+              x: p.x, y: p.y, vx: rand(-20, 20), vy: rand(-20, 20), life, max: life, color: p.color, drag: 2.5, fall: 70,
+              twinkle: rand(0, TAU), keep: 2, size: p.size * rand(0.55, 0.8), dim: p.dim, trail: [p.x, p.y],
+            });
+          }
+        }
         if (p.split !== undefined && (p.split -= dt) <= 0) { // a crossette star splits into four
           this.sparks[i] = this.sparks[this.sparks.length - 1]; this.sparks.pop();
           this.split(p);
@@ -460,6 +469,7 @@
         if (left < 0.4) a *= 0.65 + 0.35 * Math.sin(p.life * 60 + p.twinkle); // then it flickers as it burns out
         if (p.strobe) a *= Math.sin(p.life * 38 + p.twinkle) > 0.1 ? 1 : 0.04; // a strobe star blinks on and off
         a *= p.dim; // a distant shell is dimmer
+
         ctx.strokeStyle = p.color; ctx.lineWidth = p.size;
         ctx.globalAlpha = a * 0.3;
         ctx.beginPath(); ctx.moveTo(tr[0], tr[1]);
