@@ -158,9 +158,9 @@
  *   ny.destroy();
  *
  * Behaviour:
- *   1. Every character typed into the input box launches a firework: it rises from the top edge of the box and bursts
- *      above the box. The character picks its type and its colour: a chrysanthemum, a peony, a willow, a palm, a
- *      crossette or a strobe. A third of them are small and distant.
+ *   1. Every three bytes typed into the input box launch a firework of a random type and colour: it rises from the top
+ *      edge of the box and bursts above it. The types are a chrysanthemum, a peony, a willow, a palm, a crossette and
+ *      a strobe. A third of the fireworks are small and distant.
  *   2. The colours are the flame colours of seven metal salts: sodium, strontium, calcium, barium, copper, potassium
  *      and magnesium.
  *   3. On New Year's Day a short show goes off by itself when the page opens: distant shells, then bigger ones, then
@@ -181,6 +181,8 @@
   const TAU = Math.PI * 2;
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
   const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+  const bytes = (str) => new TextEncoder().encode(str).length; // the length of a string in UTF-8 bytes
 
   const REF_WIDTH = 1045;     // the input box width the sizes are measured at
   const FLAME_COLORS = ['#FFD76A', '#FF4D4F', '#FF9F43', '#5CFF8F', '#4FD2FF', '#B07CFF', '#F4F6FF']; // sodium, strontium, calcium, barium, copper, potassium, magnesium
@@ -219,6 +221,7 @@
       this.flashes = [];
       this.pending = [];    // the show's fireworks, waiting for their moment
       this.lastValue = this.field.value || '';
+      this.bytes = 0;       // bytes typed since the last firework
       this.composing = false;
       this.dirty = false;
       this.off = [];
@@ -286,18 +289,19 @@
       for (const row of SHOW) this.pending.push({ t: row[0], x: row[1], shape: row[2], color: row[3], size: row[4], height: row[5] });
     }
 
-    // the text that has just been typed into the field: one firework for each new character
+    // the text that has just been typed into the field: one firework for every three bytes of it
     typed() {
       const v = this.field.value || '', old = this.lastValue;
       this.lastValue = v;
       let a = 0;
       while (a < v.length && a < old.length && v[a] === old[a]) a++;
-      const n = Math.min(v.length - a, 6); // a paste sets off six at most
+      const total = this.bytes + bytes(v.slice(a));
+      const n = Math.min(Math.floor(total / 3), 6); // a paste sets off six at most
+      this.bytes = Math.min(total - n * 3, 2); // what is left over waits for the next keystroke
       const r = this.rect;
       for (let i = 0; i < n; i++) {
-        const code = v.codePointAt(a + i);
         const size = Math.random() < 0.3 ? rand(0.45, 0.62) : rand(0.8, 1.25); // a third of them are small and distant
-        this.launch(rand(r.left, r.right), this.opt.colors[code % this.opt.colors.length], SHAPES[(code >> 2) % SHAPES.length], size, clamp(1.2 - size + rand(-0.15, 0.15), 0, 1));
+        this.launch(rand(r.left, r.right), pick(this.opt.colors), pick(SHAPES), size, clamp(1.2 - size + rand(-0.15, 0.15), 0, 1));
       }
     }
 
