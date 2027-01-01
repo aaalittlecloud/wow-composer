@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Happy New Year — a fireworks input box</title>
+<style>
+  :root {
+    --bg: #000000;
+    --fg: #f2f0e8;
+    --muted: #8f8d86;
+    --box: #141414;
+    --line: #2e2e2e;
+    --line-strong: #4a4a4a;
+    --cloud: #d97757;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--fg);
+    font: 15px/1.6 -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  }
+
+  .page {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 18vh 16px 0;
+  }
+
+  /* Greeting */
+  .greeting {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 0 0 64px;
+    font-family: "Source Serif 4", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+    font-size: clamp(26px, 3.6vw, 32px);
+    font-weight: 400;
+    letter-spacing: .005em;
+  }
+  .greeting .cloud { flex: none; width: 1.05em; height: 1.05em; color: var(--cloud); }
+
+  /* Input box */
+  .composer {
+    width: 100%;
+    max-width: 760px;
+    background: var(--box);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    transition: border-color .15s;
+  }
+  .composer:focus-within { border-color: var(--line-strong); }
+  textarea {
+    display: block;
+    width: 100%;
+    min-height: 72px;
+    max-height: 180px;
+    padding: 12px 20px 4px;
+    border: 0;
+    outline: 0;
+    resize: none;
+    overflow-y: auto;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    line-height: 1.55;
+  }
+  textarea::placeholder { color: var(--muted); }
+
+  .toolbar { display: flex; align-items: center; padding: 2px 4px 10px 10px; }
+  .tool {
+    width: 28px; height: 28px;
+    display: grid; place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .tool.plus { width: 26px; height: 26px; border: 1px solid var(--line-strong); }
+  .grow { flex: 1; }
+</style>
+</head>
+<body>
+<main class="page">
+  <h1 class="greeting">
+    <svg class="cloud" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.5 19a4.5 4.5 0 0 1-.4-8.98 6 6 0 0 1 11.4 1.2 3.9 3.9 0 0 1-.4 7.78z"/></svg>
+    Happy New Year
+  </h1>
+
+  <div class="composer" id="composer">
+    <textarea id="input" rows="1" placeholder="Type to set off fireworks"></textarea>
+    <div class="toolbar">
+      <button class="tool plus" type="button" aria-label="Add">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <span class="grow"></span>
+      <button class="tool" type="button" aria-label="Voice input">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/></svg>
+      </button>
+      <button class="tool" type="button" aria-label="Voice mode">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 10v4M8.5 7v10M12 4.5v15M15.5 7v10M19 10v4"/></svg>
+      </button>
+    </div>
+  </div>
+</main>
+
+<script>
+/*
+ * NewYearBox — fireworks over any input box.
+ *
+ *   const ny = NewYearBox.mount(document.querySelector('.composer'));
+ *   ny.destroy();
+ *
+ * Behaviour:
+ *   1. Every character typed into the input box launches a firework: it rises from the top edge of the box and bursts
+ *      above the box. The character picks its colour and its shape: a sphere, a ring or a willow.
+ *   2. The colours are the flame colours of seven metal salts: sodium, strontium, calcium, barium, copper, potassium
+ *      and magnesium.
+ *   3. On New Year's Day eight fireworks go off by themselves when the page opens.
+ *   4. Nothing is ever drawn in front of the input box. With "reduce motion" enabled in the system, only a still
+ *      firework is drawn, one for each character typed.
+ *
+ * All sizes scale with "input box width / 1045".
+ *
+ * Options (all optional):
+ *   zIndex   canvas z-index, default 60
+ *   colors   array of CSS colours, default the seven flame colours
+ *   auto     launch the New Year's Day volley when the page opens, default true
+ */
+(() => {
+  'use strict';
+
+  const TAU = Math.PI * 2;
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
+  const REF_WIDTH = 1045;     // the input box width the sizes are measured at
+  const FLAME_COLORS = ['#FFD76A', '#FF4D4F', '#FF9F43', '#5CFF8F', '#4FD2FF', '#B07CFF', '#F4F6FF']; // sodium, strontium, calcium, barium, copper, potassium, magnesium
+  const SHAPES = ['sphere', 'ring', 'willow'];
+  const RISE = 0.42;          // seconds a shell takes to rise
+  const SPREAD = 165;         // px (times the size scale) the sparks of a full-size firework spread to
+  const MAX_SHELLS = 10;      // rising at once
+  const MAX_SPARKS = 2600;
+  const VOLLEY = 8;           // fireworks that go off by themselves on New Year's Day
+
+  class NewYearBox {
+    constructor(box, options) {
+      this.box = box;
+      this.opt = Object.assign({ zIndex: 60, colors: FLAME_COLORS, auto: true }, options);
+      this.calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+      this.field = box.querySelector('textarea, input') || box; // the element that is typed into
+      this.rect = { left: 0, right: 0, top: 0, bottom: 0, width: 0, visible: false };
+      this.radius = 0;      // corner radius of the input box
+      this.k = 1;           // size scale = input box width / REF_WIDTH
+      this.W = 0; this.H = 0; this.dpr = 1;
+      this.shells = [];     // fireworks on their way up
+      this.sparks = [];
+      this.flashes = [];
+      this.pending = [];    // seconds until the fireworks that go off by themselves
+      this.lastValue = this.field.value || '';
+      this.composing = false;
+      this.dirty = false;
+      this.off = [];
+
+      const canvas = document.createElement('canvas');
+      canvas.setAttribute('aria-hidden', 'true');
+      canvas.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:' + this.opt.zIndex + ';';
+      document.body.appendChild(canvas);
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d');
+
+      this.frame = this.frame.bind(this);
+      this.bind();
+      this.resize();
+      this.measure();
+      this.last = performance.now();
+      if (this.calm) this.launch((this.rect.left + this.rect.right) / 2, this.opt.colors[0], SHAPES[0], 1);
+      else {
+        this.raf = requestAnimationFrame(this.frame);
+        if (this.opt.auto) this.volley();
+      }
+    }
+
+    /* ---------- lifecycle ---------- */
+
+    bind() {
+      const on = (target, type, fn, opts) => {
+        target.addEventListener(type, fn, opts);
+        this.off.push(() => target.removeEventListener(type, fn, opts));
+      };
+      on(this.field, 'input', (e) => { if (!this.composing && !e.isComposing) this.typed(); });
+      on(this.field, 'compositionstart', () => { this.composing = true; });
+      on(this.field, 'compositionend', () => { this.composing = false; this.typed(); });
+      on(window, 'resize', () => { this.resize(); this.measure(); this.dirty = true; });
+      on(document, 'visibilitychange', () => { this.last = performance.now(); });
+    }
+
+    destroy() {
+      cancelAnimationFrame(this.raf);
+      for (const off of this.off) off();
+      this.canvas.remove();
+    }
+
+    resize() {
+      this.dpr = Math.min(2, window.devicePixelRatio || 1);
+      this.W = window.innerWidth; this.H = window.innerHeight;
+      this.canvas.width = Math.round(this.W * this.dpr);
+      this.canvas.height = Math.round(this.H * this.dpr);
+    }
+
+    measure() {
+      const b = this.box.getBoundingClientRect(), r = this.rect;
+      r.left = b.left; r.top = b.top; r.right = b.right; r.bottom = b.bottom; r.width = b.width;
+      r.visible = b.width > 0 && b.height > 0;
+      this.k = b.width / REF_WIDTH || 1;
+      this.radius = parseFloat(getComputedStyle(this.box).borderTopLeftRadius) || 0;
+    }
+
+    /* ---------- fireworks ---------- */
+
+    // New Year's Day: eight fireworks go off by themselves
+    volley() {
+      const d = new Date();
+      if (d.getMonth() !== 0 || d.getDate() !== 1) return;
+      for (let i = 0; i < VOLLEY; i++) this.pending.push(0.3 + i * 0.34);
+    }
+
+    // the text that has just been typed into the field: one firework for each new character
+    typed() {
+      const v = this.field.value || '', old = this.lastValue;
+      this.lastValue = v;
+      let a = 0;
+      while (a < v.length && a < old.length && v[a] === old[a]) a++;
+      const n = Math.min(v.length - a, 6); // a paste sets off six at most
+      const r = this.rect;
+      for (let i = 0; i < n; i++) {
+        const code = v.codePointAt(a + i);
+        this.launch(rand(r.left, r.right), this.opt.colors[code % this.opt.colors.length], SHAPES[(code >> 2) % SHAPES.length], rand(0.85, 1.2));
+      }
+    }
+
+    // a firework starts at the top edge of the input box and bursts above it
+    launch(x, color, shape, size) {
+      this.measure();
+      const r = this.rect;
+      if (!r.visible) return;
+      const k = this.k, spread = SPREAD * k * size;
+      const lo = spread + 12, hi = r.top - 12 * k - spread * 0.8; // the burst stays clear of the top of the page and of the input box
+      const shell = {
+        x: clamp(x, r.left + spread * 0.6, r.right - spread * 0.6),
+        y0: r.top - 2, y1: hi > lo ? rand(lo, hi) : lo,
+        t: 0, color, shape, size,
+      };
+      if (this.calm) { // one still frame: the same firework at its fullest
+        this.sparks.length = 0; this.flashes.length = 0;
+        this.burst(shell);
+        for (let i = 0; i < 24; i++) this.step(1 / 60);
+        this.draw();
+        return;
+      }
+      if (this.shells.length >= MAX_SHELLS) return;
+      this.shells.push(shell);
+      this.dirty = true;
+    }
+
+    // the shell has reached its height: it bursts into sparks
+    burst(s) {
+      const k = this.k, shape = s.shape;
+      const n = shape === 'willow' ? 64 : shape === 'ring' ? 72 : 96;
+      const V = 300 * k * s.size;
+      const tilt = shape === 'ring' ? rand(0.25, 0.55) * (Math.random() < 0.5 ? 1 : -1) : 1; // a ring is seen a little from the side
+      for (let i = 0; i < n && this.sparks.length < MAX_SPARKS; i++) {
+        const a = shape === 'ring' ? (i / n) * TAU : rand(0, TAU);
+        const sp = shape === 'ring' ? V : V * (i % 5 < 3 ? rand(0.9, 1) : rand(0.35, 0.85)); // a sphere: a dense shell round a sparser middle
+        const life = shape === 'willow' ? rand(1.9, 2.4) : rand(0.9, 1.3);
+        this.sparks.push({
+          x: s.x, y: s.y1, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * tilt,
+          life, max: life, color: s.color, willow: shape === 'willow',
+          size: (shape === 'willow' ? 1.3 : 1.7) * Math.max(0.8, k), trail: [s.x, s.y1],
+        });
+      }
+      this.flashes.push({ x: s.x, y: s.y1, color: s.color, t: 0 });
+    }
+
+    step(dt) {
+      // fireworks that go off by themselves
+      for (let i = this.pending.length - 1; i >= 0; i--) {
+        const left = this.pending[i] - dt;
+        if (left > 0) { this.pending[i] = left; continue; }
+        this.pending.splice(i, 1);
+        const r = this.rect;
+        this.launch(rand(r.left, r.right), pick(this.opt.colors), pick(SHAPES), rand(0.9, 1.25));
+      }
+      // shells rise, then burst
+      for (let i = this.shells.length - 1; i >= 0; i--) {
+        const s = this.shells[i];
+        s.t += dt;
+        if (s.t < RISE) continue;
+        this.shells.splice(i, 1);
+        this.burst(s);
+      }
+      // sparks slow down in the air and fall
+      for (let i = this.sparks.length - 1; i >= 0; i--) {
+        const p = this.sparks[i];
+        const drag = Math.exp(-(p.willow ? 1.3 : 1.9) * dt);
+        p.vx *= drag; p.vy = p.vy * drag + (p.willow ? 170 : 120) * this.k * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        p.life -= dt;
+        p.trail.push(p.x, p.y);
+        const keep = (p.willow ? 14 : 6) * 2;
+        if (p.trail.length > keep) p.trail.splice(0, p.trail.length - keep);
+        if (p.life <= 0) { this.sparks[i] = this.sparks[this.sparks.length - 1]; this.sparks.pop(); }
+      }
+      for (let i = this.flashes.length - 1; i >= 0; i--) {
+        const f = this.flashes[i];
+        f.t += dt;
+        if (f.t > 0.2) this.flashes.splice(i, 1);
+      }
+    }
+
+    /* ---------- drawing ---------- */
+
+    draw() {
+      const { ctx, dpr, W, H } = this, r = this.rect, R = this.radius, k = this.k;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      if (!r.visible) return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, W, H);
+      // the input box itself, with its rounded corners, is cut out: nothing is ever drawn in front of its face
+      ctx.moveTo(r.left + R, r.top);
+      ctx.arcTo(r.right, r.top, r.right, r.bottom, R);
+      ctx.arcTo(r.right, r.bottom, r.left, r.bottom, R);
+      ctx.arcTo(r.left, r.bottom, r.left, r.top, R);
+      ctx.arcTo(r.left, r.top, r.right, r.top, R);
+      ctx.closePath();
+      ctx.clip('evenodd');
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      for (const f of this.flashes) { // the glow of a burst
+        const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 70 * k);
+        g.addColorStop(0, f.color); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = (1 - f.t / 0.2) * 0.45; ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(f.x, f.y, 70 * k, 0, TAU); ctx.fill();
+      }
+      for (const s of this.shells) { // a shell on its way up: a bright dot with a short tail
+        const p = clamp(s.t / RISE, 0, 1), y = s.y0 + (s.y1 - s.y0) * (1 - (1 - p) * (1 - p));
+        ctx.globalAlpha = 0.5; ctx.strokeStyle = s.color; ctx.lineWidth = Math.max(1, 1.4 * k);
+        ctx.beginPath(); ctx.moveTo(s.x, y + 16 * k); ctx.lineTo(s.x, y); ctx.stroke();
+        ctx.globalAlpha = 0.95; ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(s.x, y, Math.max(1, 1.6 * k), 0, TAU); ctx.fill();
+      }
+      for (const p of this.sparks) { // a spark: a fading trail, a coloured head and a white core
+        const a = clamp(p.life / (p.max * 0.5), 0, 1), tr = p.trail;
+        ctx.strokeStyle = p.color; ctx.globalAlpha = a * 0.5; ctx.lineWidth = p.size;
+        ctx.beginPath(); ctx.moveTo(tr[0], tr[1]);
+        for (let j = 2; j < tr.length; j += 2) ctx.lineTo(tr[j], tr[j + 1]);
+        ctx.stroke();
+        ctx.globalAlpha = a; ctx.fillStyle = p.color;
+        ctx.fillRect(p.x - p.size, p.y - p.size, p.size * 2, p.size * 2);
+        ctx.globalAlpha = a * 0.9; ctx.fillStyle = '#fff';
+        ctx.fillRect(p.x - p.size * 0.45, p.y - p.size * 0.45, p.size * 0.9, p.size * 0.9);
+      }
+      ctx.restore();
+    }
+
+    /* ---------- per frame ---------- */
+
+    frame(now) {
+      this.raf = requestAnimationFrame(this.frame);
+      const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
+      this.last = now;
+      this.measure();
+      if (!this.rect.visible) return;
+      this.step(dt);
+      const busy = this.shells.length > 0 || this.sparks.length > 0 || this.flashes.length > 0;
+      if (busy || this.pending.length) this.dirty = true;
+      if (!this.dirty) return;
+      this.draw();
+      this.dirty = busy;
+    }
+  }
+
+  window.NewYearBox = {
+    mount(element, options) { return new NewYearBox(element, options); },
+  };
+})();
+
+/* ---------- demo page: greeting + input box ---------- */
+const composer = document.getElementById('composer');
+const input = document.getElementById('input');
+
+function autosize() {
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 180) + 'px';
+}
+input.addEventListener('input', autosize);
+
+// mount the fireworks on the input box
+const ny = NewYearBox.mount(composer);
+</script>
+</body>
+</html>

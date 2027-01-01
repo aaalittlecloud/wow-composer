@@ -7,6 +7,7 @@ A collection of special input-box styles. Each style is a standalone page: open 
 | Style | Directory | What it does |
 | --- | --- | --- |
 | Christmas · Let it snow | [`christmas/`](christmas/) | Snow piles up on the top edge of the input box; scoop it, roll snowballs, stack snowmen |
+| New Year · Happy New Year | [`newyear/`](newyear/) | Every character typed in the input box sets off a firework above it |
 
 ## How to run
 
@@ -19,7 +20,11 @@ wow-composer/
 ├─ README.md          this file
 ├─ LICENSE            MIT
 ├─ .gitignore
-└─ christmas/         Christmas · Let it snow
+├─ christmas/         Christmas · Let it snow
+│  ├─ index.html      page and implementation
+│  ├─ README.md       how to play, how to integrate, known differences
+│  └─ preview.png     preview image
+└─ newyear/           New Year · Happy New Year
    ├─ index.html      page and implementation
    ├─ README.md       how to play, how to integrate, known differences
    └─ preview.png     preview image
@@ -45,4 +50,4 @@ wow-composer/
 
 ## Credits
 
-Special thanks to **MiniMax M4**: all of the code, shape measurements, browser self-tests and documentation for the `christmas` style were produced by MiniMax M4 in a single conversation with the author.
+Special thanks to **MiniMax M4**: all of the code, shape measurements, browser self-tests and documentation for the `christmas` and `newyear` styles were produced by MiniMax M4 in a single conversation with the author.
