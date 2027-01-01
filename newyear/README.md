@@ -13,9 +13,10 @@ Double-click `index.html`, or open it from any static server. No build step, no 
 ## How to play
 
 - Type in the input box: every character launches a firework. It rises from the top edge of the box and bursts above it, somewhere along the box.
-- The character picks the colour and the shape, so the same word always paints the same sky. There are three shapes: a sphere, a peony (a ball of stars with a smaller ball of another colour inside it) and a willow.
+- The character picks the type and the colour, so the same word always paints the same sky. There are six types: a chrysanthemum (a ball of stars with long streaks), a peony (a ball of clean dots with a smaller ball of another colour inside it), a willow (gold stars that droop), a palm (a few thick gold arms that arch over), a crossette (eight stars that fly out and each split into four) and a strobe (a cloud of stars that blink). Willows and palms burn gold and strobes are white; the other types take the character's colour.
 - The seven colours are the flame colours of metal salts: sodium, strontium, calcium, barium, copper, potassium and magnesium.
-- On New Year's Day eight fireworks go off by themselves when the page opens.
+- About a third of the fireworks are small, low and dim, as if far away, so the sky has depth.
+- On New Year's Day a short show goes off by itself when the page opens: distant shells, then bigger ones, then a finale.
 - Nothing is ever drawn in front of the input box. With "reduce motion" enabled in the system, only a still firework is drawn.
 - A firework in the top-right corner of the page turns the fireworks off; click it again to turn them back on.
 
@@ -27,7 +28,7 @@ Copy the `NewYearBox` part of the `<script>` tag in `index.html` (everything up 
 const ny = NewYearBox.mount(document.querySelector('.composer'), {
   zIndex: 60,   // canvas z-index
   colors: ['#FFD76A', '#FF4D4F', '#FF9F43', '#5CFF8F', '#4FD2FF', '#B07CFF', '#F4F6FF'], // any CSS colours
-  auto: true,   // launch the New Year's Day volley on open
+  auto: true,   // launch the New Year's Day show on open
 });
 // ny.destroy();  // unmount
 ```
@@ -47,7 +48,8 @@ newyear/
 
 - All sizes scale with "input box width ÷ 1045", the same reference width as the `christmas` style.
 - The canvas covers the page and is cut out around the input box's rounded rectangle, so sparks never cross the box.
-- A firework is a shell that rises for 0.42 s and bursts into 64–144 sparks. Sparks are drawn additively with a trail that fades towards its start, a coloured head and a white core; they slow down in the air, fall and flicker out. A sphere is a ball of sparks all leaving at one speed, so from the side it shows a bright rim, a sparser middle and long streaks; a peony is a thicker ball drawn as clean dots, with a smaller ball of another colour inside it; a willow lives longer and droops further.
+- A firework is a shell that rises for 0.42 s and bursts into 6–150 stars. Stars are drawn additively with a trail, a coloured head and a white core; they slow down in the air, fall and flicker out. Each type gives its stars their own speed, air drag, gravity and trail: a chrysanthemum's stars all leave at one speed, so from the side the ball shows a bright rim, a sparser middle and long streaks; a peony is a thicker ball drawn as clean dots, with a smaller ball of another colour inside it; a willow's stars burn long and droop; a palm's few thick arms rise, spread and arch over; a crossette's stars split into four at right angles; a strobe's stars blink on and off as they drift down.
+- The New Year's Day show is a fixed list of shells (second, place along the box, type, colour, size, height) fired in waves; a small shell is drawn with fewer, smaller and dimmer stars, as a distant one.
 - What counts as "typed" is the text that is new in the field since the last keystroke, so an input method, a paste (six fireworks at most) and deleting text all behave.
 
 ## Known differences

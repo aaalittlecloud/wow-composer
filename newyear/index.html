@@ -159,10 +159,12 @@
  *
  * Behaviour:
  *   1. Every character typed into the input box launches a firework: it rises from the top edge of the box and bursts
- *      above the box. The character picks its colour and its shape: a sphere, a peony or a willow.
+ *      above the box. The character picks its type and its colour: a chrysanthemum, a peony, a willow, a palm, a
+ *      crossette or a strobe. A third of them are small and distant.
  *   2. The colours are the flame colours of seven metal salts: sodium, strontium, calcium, barium, copper, potassium
  *      and magnesium.
- *   3. On New Year's Day eight fireworks go off by themselves when the page opens.
+ *   3. On New Year's Day a short show goes off by itself when the page opens: distant shells, then bigger ones, then
+ *      the finale.
  *   4. Nothing is ever drawn in front of the input box. With "reduce motion" enabled in the system, only a still
  *      firework is drawn, one for each character typed.
  *
@@ -171,7 +173,7 @@
  * Options (all optional):
  *   zIndex   canvas z-index, default 60
  *   colors   array of CSS colours, default the seven flame colours
- *   auto     launch the New Year's Day volley when the page opens, default true
+ *   auto     launch the New Year's Day show when the page opens, default true
  */
 (() => {
   'use strict';
@@ -179,16 +181,28 @@
   const TAU = Math.PI * 2;
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
   const rand = (a, b) => a + Math.random() * (b - a);
-  const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
   const REF_WIDTH = 1045;     // the input box width the sizes are measured at
   const FLAME_COLORS = ['#FFD76A', '#FF4D4F', '#FF9F43', '#5CFF8F', '#4FD2FF', '#B07CFF', '#F4F6FF']; // sodium, strontium, calcium, barium, copper, potassium, magnesium
-  const SHAPES = ['sphere', 'peony', 'willow'];
+  const SHAPES = ['chrysanthemum', 'peony', 'willow', 'palm', 'crossette', 'strobe'];
   const RISE = 0.42;          // seconds a shell takes to rise
   const SPREAD = 165;         // px (times the size scale) the sparks of a full-size firework spread to
   const MAX_SHELLS = 10;      // rising at once
-  const MAX_SPARKS = 1800;
-  const VOLLEY = 8;           // fireworks that go off by themselves on New Year's Day
+  const MAX_SPARKS = 2400;
+  // New Year's Day show, in waves: small distant shells, then bigger ones, then the finale.
+  // [second, place along the box 0-1, shape, colour, size, height 0 (high) to 1 (low)]
+  const SHOW = [
+    // far away: small, low and dim
+    [0.3, 0.16, 'peony', 1, 0.62, 0.72], [0.55, 0.84, 'peony', 4, 0.62, 0.72], [0.8, 0.36, 'chrysanthemum', 3, 0.62, 0.7], [1.05, 0.64, 'chrysanthemum', 5, 0.62, 0.7], [1.3, 0.5, 'strobe', 6, 0.68, 0.68], [1.5, 0.26, 'peony', 2, 0.58, 0.74], [1.65, 0.74, 'peony', 3, 0.58, 0.74],
+    // closer
+    [1.9, 0.24, 'willow', 0, 0.85, 0.3], [2.2, 0.76, 'crossette', 2, 0.85, 0.4], [2.55, 0.5, 'palm', 0, 0.9, 0.7],
+    // three colours across the sky, small ones behind
+    [3.3, 0.14, 'chrysanthemum', 4, 0.8, 0.35], [3.45, 0.86, 'chrysanthemum', 1, 0.8, 0.35], [3.6, 0.5, 'peony', 0, 0.95, 0.2], [3.4, 0.32, 'peony', 3, 0.45, 0.74], [3.55, 0.68, 'peony', 5, 0.45, 0.74],
+    // the finale: big ones high, small ones low
+    [4.6, 0.5, 'peony', 1, 1.3, 0.15], [4.85, 0.2, 'willow', 0, 1.15, 0.2], [5.05, 0.8, 'willow', 0, 1.15, 0.2], [5.35, 0.36, 'crossette', 4, 1.0, 0.35], [5.5, 0.66, 'palm', 0, 1.05, 0.6],
+    [4.7, 0.06, 'strobe', 6, 0.45, 0.74], [4.9, 0.94, 'strobe', 6, 0.45, 0.74], [5.1, 0.3, 'peony', 2, 0.45, 0.76], [5.3, 0.7, 'peony', 3, 0.45, 0.76], [5.5, 0.1, 'peony', 5, 0.45, 0.74], [5.7, 0.9, 'peony', 4, 0.45, 0.74],
+    [6.1, 0.5, 'strobe', 6, 1.1, 0.3],
+  ];
 
   class NewYearBox {
     constructor(box, options) {
@@ -203,7 +217,7 @@
       this.shells = [];     // fireworks on their way up
       this.sparks = [];
       this.flashes = [];
-      this.pending = [];    // seconds until the fireworks that go off by themselves
+      this.pending = [];    // the show's fireworks, waiting for their moment
       this.lastValue = this.field.value || '';
       this.composing = false;
       this.dirty = false;
@@ -224,7 +238,7 @@
       if (this.calm) this.launch((this.rect.left + this.rect.right) / 2, this.opt.colors[0], SHAPES[0], 1);
       else {
         this.raf = requestAnimationFrame(this.frame);
-        if (this.opt.auto) this.volley();
+        if (this.opt.auto) this.show();
       }
     }
 
@@ -265,11 +279,11 @@
 
     /* ---------- fireworks ---------- */
 
-    // New Year's Day: eight fireworks go off by themselves
-    volley() {
+    // New Year's Day: the show goes off by itself
+    show() {
       const d = new Date();
       if (d.getMonth() !== 0 || d.getDate() !== 1) return;
-      for (let i = 0; i < VOLLEY; i++) this.pending.push(0.3 + i * 0.34);
+      for (const row of SHOW) this.pending.push({ t: row[0], x: row[1], shape: row[2], color: row[3], size: row[4], height: row[5] });
     }
 
     // the text that has just been typed into the field: one firework for each new character
@@ -282,22 +296,26 @@
       const r = this.rect;
       for (let i = 0; i < n; i++) {
         const code = v.codePointAt(a + i);
-        this.launch(rand(r.left, r.right), this.opt.colors[code % this.opt.colors.length], SHAPES[(code >> 2) % SHAPES.length], rand(0.85, 1.2));
+        const size = Math.random() < 0.3 ? rand(0.45, 0.62) : rand(0.8, 1.25); // a third of them are small and distant
+        this.launch(rand(r.left, r.right), this.opt.colors[code % this.opt.colors.length], SHAPES[(code >> 2) % SHAPES.length], size, clamp(1.2 - size + rand(-0.15, 0.15), 0, 1));
       }
     }
 
-    // a firework starts at the top edge of the input box and bursts above it
-    launch(x, color, shape, size) {
+    // a firework starts at the top edge of the input box and bursts above it; height is 0 (as high as it can) to 1 (as low as it can)
+    launch(x, color, shape, size, height) {
       this.measure();
       const r = this.rect;
       if (!r.visible) return;
+      const colors = this.opt.colors;
+      if (shape === 'willow' || shape === 'palm') color = colors[0]; // willows and palms burn gold
+      else if (shape === 'strobe') color = colors[colors.length - 1]; // strobes are white
       const k = this.k, spread = SPREAD * k * size;
       const lo = spread + 12, hi = r.top - 12 * k - spread * 0.8; // the burst stays clear of the top of the page and of the input box
       const shell = {
         x: clamp(x, r.left + spread * 0.6, r.right - spread * 0.6),
-        y0: r.top - 2, y1: hi > lo ? rand(lo, hi) : lo,
+        y0: r.top - 2, y1: hi > lo ? lo + (hi - lo) * (height == null ? rand(0, 1) : height) : lo,
         t: 0, color, shape, size,
-        inner: this.opt.colors[(this.opt.colors.indexOf(color) + 3) % this.opt.colors.length], // the colour of a peony's inner ball
+        inner: colors[(colors.indexOf(color) + 3) % colors.length], // the colour of a peony's inner ball
       };
       if (this.calm) { // one still frame: the same firework at its fullest
         this.sparks.length = 0; this.flashes.length = 0;
@@ -311,47 +329,63 @@
       this.dirty = true;
     }
 
-    // the shell has reached its height: it bursts into sparks
+    // the shell has reached its height: it bursts into stars
     burst(s) {
-      const k = this.k, shape = s.shape;
-      const peony = shape === 'peony', willow = shape === 'willow';
-      const n = willow ? 64 : 100;
-      const V = 300 * k * s.size;
-      for (let i = 0; i < n && this.sparks.length < MAX_SPARKS; i++) {
-        const a = rand(0, TAU);
-        let sp = V;
-        if (willow) sp = V * rand(0.5, 1);
-        else if (peony) sp = V * rand(0.65, 1) * Math.sqrt(1 - rand(-1, 1) ** 2); // a thick shell: stars at every radius, so the ball is filled and not only a rim
-        else sp = V * Math.sqrt(1 - rand(-1, 1) ** 2); // a ball of sparks all leaving at one speed: seen from the side, a bright rim and a sparser middle
-        const life = willow ? rand(1.9, 2.4) : rand(0.9, 1.3);
+      const V = 300 * this.k * s.size, shape = s.shape;
+      const n = (count) => Math.round(count * Math.min(1, 0.45 + 0.55 * s.size)); // a small, distant shell carries fewer stars
+      const ball = () => Math.sqrt(1 - rand(-1, 1) ** 2); // stars spread evenly over a sphere, all leaving at one speed: seen from the side, a bright rim and a sparser middle
+      if (shape === 'willow') { // long-burning gold stars that keep falling after the burst has faded
+        for (let i = 0; i < n(64); i++) this.star(s, rand(0, TAU), V * rand(0.5, 1), rand(1.9, 2.4), s.color, { drag: 1.3, fall: 170, size: 1.2 });
+      } else if (shape === 'palm') { // a few thick arms that shoot up, spread out and arch over
+        for (let i = 0; i < 6; i++) this.star(s, -Math.PI / 2 + (i - 2.5) * 0.24 + rand(-0.06, 0.06), V * rand(1.3, 1.55), rand(2.0, 2.4), s.color, { drag: 0.9, fall: 260, size: 4, keep: 110 });
+      } else if (shape === 'strobe') { // a cloud of small stars that blink on and off as they drift down
+        for (let i = 0; i < n(150); i++) this.star(s, rand(0, TAU), V * rand(0.3, 1) * ball(), rand(1.4, 2.2), s.color, { drag: 1.3, fall: 170, size: 1.8, keep: 6, strobe: true });
+      } else if (shape === 'crossette') { // eight stars fly out in a ring and then each splits into four
+        for (let i = 0; i < 8; i++) this.star(s, (i + rand(-0.1, 0.1)) * TAU / 8, V * rand(1.14, 1.26), 1, s.color, { keep: 16, size: 2.4, split: rand(0.5, 0.58) });
+      } else if (shape === 'peony') { // a ball of clean dots with a smaller ball of another colour inside it
+        for (let i = 0; i < n(100); i++) this.star(s, rand(0, TAU), V * rand(0.65, 1) * ball(), rand(0.9, 1.3), s.color, { keep: 10 });
+        for (let i = 0; i < n(44); i++) this.star(s, rand(0, TAU), V * rand(0.22, 0.5) * ball(), rand(0.75, 1.05), s.inner, { keep: 12, size: 1.3 });
+      } else { // a chrysanthemum: a ball of stars with long streaks
+        for (let i = 0; i < n(100); i++) this.star(s, rand(0, TAU), V * ball(), rand(0.9, 1.3), s.color, {});
+      }
+      this.flashes.push({ x: s.x, y: s.y1, color: s.color, size: s.size, t: 0 });
+    }
+
+    // one star leaving the burst centre
+    star(s, angle, speed, life, color, o) {
+      if (this.sparks.length >= MAX_SPARKS) return;
+      const far = 0.55 + 0.45 * s.size; // a small shell is a distant one: its stars are smaller and dimmer
+      const p = Object.assign({
+        x: s.x, y: s.y1, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+        life, max: life, color, drag: 1.9, fall: 120, twinkle: rand(0, TAU), keep: 32, size: 1.5,
+      }, o);
+      p.size *= Math.max(0.8, this.k) * far;
+      p.dim = 0.3 + 0.7 * Math.min(1, s.size);
+      p.trail = [s.x, s.y1];
+      this.sparks.push(p);
+    }
+
+    // a crossette star splits into four, at right angles to each other
+    split(p) {
+      const a = Math.atan2(p.vy, p.vx), sp = Math.max(Math.hypot(p.vx, p.vy) * 1.3, 90 * this.k);
+      for (let i = 0; i < 4 && this.sparks.length < MAX_SPARKS; i++) {
+        const b = a + i * Math.PI / 2;
         this.sparks.push({
-          x: s.x, y: s.y1, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-          life, max: life, color: s.color, willow, twinkle: rand(0, TAU),
-          keep: (peony ? 5 : 16) * 2, // trail points kept: a peony's stars are clean dots, the others draw streaks
-          size: (willow ? 1.2 : 1.5) * Math.max(0.8, k), trail: [s.x, s.y1],
+          x: p.x, y: p.y, vx: Math.cos(b) * sp, vy: Math.sin(b) * sp,
+          life: 0.75, max: 0.75, color: p.color, drag: 1.2, fall: 120, twinkle: rand(0, TAU),
+          keep: 30, size: p.size * 0.7, dim: p.dim, trail: [p.x, p.y],
         });
       }
-      if (peony) { // a peony has a smaller ball of another colour inside the big one
-        for (let i = 0; i < 44 && this.sparks.length < MAX_SPARKS; i++) {
-          const a = rand(0, TAU), sp = V * rand(0.22, 0.5) * Math.sqrt(1 - rand(-1, 1) ** 2), life = rand(0.75, 1.05);
-          this.sparks.push({
-            x: s.x, y: s.y1, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-            life, max: life, color: s.inner, willow: false, twinkle: rand(0, TAU),
-            keep: 12, size: 1.3 * Math.max(0.8, k), trail: [s.x, s.y1],
-          });
-        }
-      }
-      this.flashes.push({ x: s.x, y: s.y1, color: s.color, t: 0 });
     }
 
     step(dt) {
-      // fireworks that go off by themselves
+      // the show: fireworks that go off by themselves
       for (let i = this.pending.length - 1; i >= 0; i--) {
-        const left = this.pending[i] - dt;
-        if (left > 0) { this.pending[i] = left; continue; }
+        const p = this.pending[i];
+        if ((p.t -= dt) > 0) continue;
         this.pending.splice(i, 1);
         const r = this.rect;
-        this.launch(rand(r.left, r.right), pick(this.opt.colors), pick(SHAPES), rand(0.9, 1.25));
+        this.launch(r.left + p.x * r.width, this.opt.colors[p.color % this.opt.colors.length], p.shape, p.size, p.height);
       }
       // shells rise, then burst
       for (let i = this.shells.length - 1; i >= 0; i--) {
@@ -364,13 +398,16 @@
       // sparks slow down in the air and fall
       for (let i = this.sparks.length - 1; i >= 0; i--) {
         const p = this.sparks[i];
-        const drag = Math.exp(-(p.willow ? 1.3 : 1.9) * dt);
-        p.vx *= drag; p.vy = p.vy * drag + (p.willow ? 170 : 120) * this.k * dt;
+        const drag = Math.exp(-p.drag * dt); // air drag, and the pull of gravity
+        p.vx *= drag; p.vy = p.vy * drag + p.fall * this.k * dt;
         p.x += p.vx * dt; p.y += p.vy * dt;
         p.life -= dt;
         p.trail.push(p.x, p.y);
         if (p.trail.length > p.keep) p.trail.splice(0, p.trail.length - p.keep);
-        if (p.life <= 0) { this.sparks[i] = this.sparks[this.sparks.length - 1]; this.sparks.pop(); }
+        if (p.split !== undefined && (p.split -= dt) <= 0) { // a crossette star splits into four
+          this.sparks[i] = this.sparks[this.sparks.length - 1]; this.sparks.pop();
+          this.split(p);
+        } else if (p.life <= 0) { this.sparks[i] = this.sparks[this.sparks.length - 1]; this.sparks.pop(); }
       }
       for (let i = this.flashes.length - 1; i >= 0; i--) {
         const f = this.flashes[i];
@@ -399,23 +436,26 @@
       ctx.clip('evenodd');
       ctx.globalCompositeOperation = 'lighter';
       ctx.lineCap = 'round';
-      for (const f of this.flashes) { // the glow of a burst
-        const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 70 * k);
+      for (const f of this.flashes) { // the glow of a burst: smaller and fainter for a distant shell
+        const rad = 70 * k * f.size;
+        const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, rad);
         g.addColorStop(0, f.color); g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.globalAlpha = (1 - f.t / 0.2) * 0.45; ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(f.x, f.y, 70 * k, 0, TAU); ctx.fill();
+        ctx.globalAlpha = (1 - f.t / 0.2) * 0.45 * (0.3 + 0.7 * Math.min(1, f.size)); ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(f.x, f.y, rad, 0, TAU); ctx.fill();
       }
       for (const s of this.shells) { // a shell on its way up: a bright dot with a short tail
-        const p = clamp(s.t / RISE, 0, 1), y = s.y0 + (s.y1 - s.y0) * (1 - (1 - p) * (1 - p));
-        ctx.globalAlpha = 0.5; ctx.strokeStyle = s.color; ctx.lineWidth = Math.max(1, 1.4 * k);
-        ctx.beginPath(); ctx.moveTo(s.x, y + 16 * k); ctx.lineTo(s.x, y); ctx.stroke();
+        const far = 0.6 + 0.4 * s.size, p = clamp(s.t / RISE, 0, 1), y = s.y0 + (s.y1 - s.y0) * (1 - (1 - p) * (1 - p));
+        ctx.globalAlpha = 0.5; ctx.strokeStyle = s.color; ctx.lineWidth = Math.max(1, 1.4 * k * far);
+        ctx.beginPath(); ctx.moveTo(s.x, y + 16 * k * far); ctx.lineTo(s.x, y); ctx.stroke();
         ctx.globalAlpha = 0.95; ctx.fillStyle = '#fff';
-        ctx.beginPath(); ctx.arc(s.x, y, Math.max(1, 1.6 * k), 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(s.x, y, Math.max(1, 1.6 * k * far), 0, TAU); ctx.fill();
       }
       for (const p of this.sparks) { // a spark: a trail that fades towards its start, a coloured head and a white core
         const left = p.life / p.max, tr = p.trail, n = tr.length;
         let a = clamp(left / 0.5, 0, 1); // full until the last half of its life
         if (left < 0.4) a *= 0.65 + 0.35 * Math.sin(p.life * 60 + p.twinkle); // then it flickers as it burns out
+        if (p.strobe) a *= Math.sin(p.life * 38 + p.twinkle) > 0.1 ? 1 : 0.04; // a strobe star blinks on and off
+        a *= p.dim; // a distant shell is dimmer
         ctx.strokeStyle = p.color; ctx.lineWidth = p.size;
         ctx.globalAlpha = a * 0.3;
         ctx.beginPath(); ctx.moveTo(tr[0], tr[1]);
