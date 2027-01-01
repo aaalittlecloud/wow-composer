@@ -16,7 +16,7 @@ Double-click `index.html`, or open it from any static server. No build step, no 
 - Each firework has a random type and colour. There are five types: a chrysanthemum (a ball of stars with long streaks), a peony (a ball of clean dots with a smaller ball of another colour inside it), a willow (gold stars that droop), a palm (a few gold arms that shoot up, spread out and arch over, each shedding a plume of sparks) and a strobe (a cloud of stars that blink). Willows and palms burn gold and strobes are white; the other types take the character's colour.
 - The seven colours are the flame colours of metal salts: sodium, strontium, calcium, barium, copper, potassium and magnesium.
 - About a third of the fireworks are small, low and dim, as if far away, so the sky has depth.
-- On New Year's Day a short show goes off by itself when the page opens: five flights of shells, fired in quick irregular succession with a pause between flights, from distant shells to the climax and a last palm.
+- On New Year's Day a show of about 35 seconds goes off by itself when the page opens: nine flights of shells, fired in quick irregular succession with a pause between flights, from distant shells to the climax and a last palm.
 - Nothing is ever drawn in front of the input box. With "reduce motion" enabled in the system, only a still firework is drawn.
 - A firework in the top-right corner of the page turns the fireworks off; click it again to turn them back on.
 
