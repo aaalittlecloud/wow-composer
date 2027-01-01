@@ -8,6 +8,7 @@ A collection of special input-box styles. Each style is a standalone page: open 
 | --- | --- | --- |
 | Christmas · Let it snow | [`christmas/`](christmas/) | Snow piles up on the top edge of the input box; scoop it, roll snowballs, stack snowmen |
 | New Year · Happy New Year | [`newyear/`](newyear/) | Every character typed in the input box sets off a firework above it |
+| Spring Festival · festive input box | [`spring/`](spring/) | Lanterns and firecrackers hang beside the input box, a 福 stands on it and red envelopes drift down onto it |
 
 ## How to run
 
@@ -24,7 +25,11 @@ wow-composer/
 │  ├─ index.html      page and implementation
 │  ├─ README.md       how to play, how to integrate, known differences
 │  └─ preview.png     preview image
-└─ newyear/           New Year · Happy New Year
+├─ newyear/           New Year · Happy New Year
+│  ├─ index.html      page and implementation
+│  ├─ README.md       how to play, how to integrate, known differences
+│  └─ preview.png     preview image
+└─ spring/            Spring Festival · festive input box
    ├─ index.html      page and implementation
    ├─ README.md       how to play, how to integrate, known differences
    └─ preview.png     preview image
@@ -50,4 +55,4 @@ wow-composer/
 
 ## Credits
 
-Special thanks to **MiniMax M4**: all of the code, shape measurements, browser self-tests and documentation for the `christmas` and `newyear` styles were produced by MiniMax M4 in a single conversation with the author.
+Special thanks to **MiniMax M4**: all of the code, shape measurements, browser self-tests and documentation for the `christmas`, `newyear` and `spring` styles were produced by MiniMax M4 in a single conversation with the author.

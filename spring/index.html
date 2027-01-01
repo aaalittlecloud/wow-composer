@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Spring Festival — a festive input box</title>
+<style>
+  :root {
+    --bg: #191919;
+    --fg: #efefef;
+    --muted: #8e8e8e;
+    --box: #303030;
+    --line: #383838;
+    --line-strong: #5a5a5a;
+    --ring: #0a84ff; /* keyboard focus ring */
+    --cloud: #e5484d; /* Spring Festival red */
+    /* Decoration colors: override these CSS variables on the page */
+    --fest-red: #d92b2b;
+    --fest-red-dark: #a8201f;
+    --fest-gold: #f2c14e;
+    --fest-cord: #b9a27a;
+    --fest-paper: #c8102e;
+    --fest-ink: #f6d27a;
+    --fest-smoke: rgba(210, 210, 210, .22);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--fg);
+    font: 15px/1.6 -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  }
+
+  .page {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: min(max(34.9vh, 195px), calc(100vh - 250px)) 16px 0;
+  }
+
+  /* Greeting */
+  .greeting {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 15px;
+    font-family: "Source Serif 4", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+    font-size: clamp(26px, 4.4vw, 36px);
+    font-weight: 400;
+    letter-spacing: .005em;
+  }
+  .greeting .cloud { flex: none; width: 32px; height: 32px; color: var(--cloud); }
+
+  /* Input box */
+  .composer {
+    width: 100%;
+    max-width: 656px;
+    background: var(--box);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    transition: border-color .15s;
+  }
+  .composer:focus-within { border-color: var(--line-strong); }
+  textarea {
+    display: block;
+    width: 100%;
+    min-height: 64px;
+    max-height: 180px;
+    padding: 8px 16px 8px;
+    border: 0;
+    outline: 0;
+    resize: none;
+    overflow-y: auto;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    line-height: 1.6;
+  }
+  textarea::placeholder { color: var(--muted); }
+
+  .toolbar { display: flex; align-items: center; padding: 2px 7px 6px; }
+  .tool {
+    position: relative;
+    width: 28px; height: 28px; padding: 0;
+    display: grid; place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--fg);
+    cursor: pointer;
+  }
+  .tool + .tool { margin-left: 8px; }
+  .grow { flex: 1; }
+
+  /* Switch in the top-right corner of the page */
+  .close {
+    position: fixed; top: 14px; right: 18px; z-index: 70;
+    width: 32px; height: 32px; padding: 0;
+    display: grid; place-items: center;
+    border: 0; border-radius: 50%;
+    background: transparent; color: var(--fg);
+    opacity: .8; cursor: pointer;
+  }
+  .close:hover { opacity: 1; background: rgba(128, 128, 128, .16); }
+  .close.off { opacity: .35; }
+
+  /* Row of buttons under the input box */
+  .meta {
+    width: 100%; max-width: 656px;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0 24px 0 16px; margin-top: 10px;
+    height: 24px;
+  }
+  .meta button { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  .meta .model { display: inline-flex; align-items: center; gap: 9px; }
+  .meta .model button:last-child { margin-left: 22px; }
+
+  /* Apple's guidelines as a reference: hit areas of at least 44 px, a focus ring for the keyboard, and no motion when the system asks for less */
+  .tool::after, .close::after { content: ""; position: absolute; inset: -8px -4px; }
+  .close::after { inset: -6px; }
+  .tool:focus-visible, .close:focus-visible, .composer:has(textarea:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main class="page">
+  <h1 class="greeting">
+    <svg class="cloud" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.5 19a4.5 4.5 0 0 1-.4-8.98 6 6 0 0 1 11.4 1.2 3.9 3.9 0 0 1-.4 7.78z"/></svg>
+    Happy Spring Festival
+  </h1>
+
+  <div class="composer" id="composer">
+    <textarea id="input" rows="1" placeholder="Click the lanterns, firecrackers and red envelopes"></textarea>
+    <div class="toolbar">
+      <button class="tool plus" type="button" aria-label="Add">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5.8v12.4M5.8 12h12.4"/></svg>
+      </button>
+      <span class="grow"></span>
+      <button class="tool" type="button" aria-label="Voice input">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9.5" y="4.2" width="5" height="8" rx="2.5"/><path d="M6.2 11.2a5.8 5.8 0 0 0 11.6 0M12 17v1.2"/></svg>
+      </button>
+      <button class="tool" type="button" aria-label="Voice mode">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 10.25v3.5M9 8.25v7.5M12 4.5v15M15 8.25v7.5M18 10.25v3.5"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Buttons under the input box, as in the original: one on the left, three on the right; no labels -->
+  <div class="meta">
+    <button type="button"></button>
+    <span class="model">
+      <button type="button"></button>
+      <button type="button"></button>
+      <button type="button"></button>
+    </span>
+  </div>
+</main>
+
+<button class="close" id="close" type="button" aria-label="Decorations" title="Decorations on / off" aria-pressed="false">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v3M12 19v3"/><ellipse cx="12" cy="11" rx="6.5" ry="5.5"/><path d="M12 5.5v11M8.6 6.4c-1.3 2.9-1.3 6.3 0 9.2M15.4 6.4c1.3 2.9 1.3 6.3 0 9.2"/></svg>
+</button>
+
+<script>
+/*
+ * SpringBox — Spring Festival decorations around any input box.
+ *
+ *   const fest = SpringBox.mount(document.querySelector('.composer'));
+ *   fest.destroy();
+ *
+ * Behaviour:
+ *   1. A lantern hangs at each of the two top corners of the input box with a string of firecrackers under it. Click a lantern to
+ *      turn its light on or off; brushing past it makes it swing. Click a string to light it: the fuse burns from the bottom
+ *      and the firecrackers pop one after another, with a flash, sparks, red paper and a little smoke; a new string is hung
+ *      a few seconds later.
+ *   2. A small 福 paper stands on the top edge. Click it and it turns upside down (倒福); click again and it turns back.
+ *   3. Red envelopes drift down and stand on the top edge. Click one and it opens: a gold coin pops out.
+ *   4. On Spring Festival Eve and on the first day of the lunar year the celebration starts by itself.
+ *
+ * All sizes scale with "input box width / 656".
+ *
+ * Options (all optional):
+ *   zIndex   canvas z-index, default 60
+ *   auto     start the celebration by itself on the festival days, default true
+ *
+ * Colors are overridden with CSS variables: --fest-red / --fest-red-dark / --fest-gold / --fest-cord / --fest-paper /
+ * --fest-ink / --fest-smoke.
+ * With "reduce motion" enabled only the still scene is shown: nothing swings, falls or pops.
+ */
+(() => {
+  'use strict';
+
+  const TAU = Math.PI * 2;
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const ease = (t) => t * t * (3 - 2 * t);
+
+  const REF_WIDTH = 656;   // the input box width the decoration sizes are measured at
+  const CRACKERS = 8;      // firecrackers on a string
+  const MAX_ENVELOPES = 9;
+  const MAX_PARTS = 420;
+  const GRAVITY = 620;     // px/s² for the swinging decorations: slower than real pendulums of this size, which would look jittery
+  const INK = '"STXingkai", "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "SimSun", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", serif';
+  // the first day of the lunar year, 2024-2040; the day before is Spring Festival Eve
+  const NEW_YEAR = { 2024: [2, 10], 2025: [1, 29], 2026: [2, 17], 2027: [2, 6], 2028: [1, 26], 2029: [2, 13], 2030: [2, 3], 2031: [1, 23], 2032: [2, 11], 2033: [1, 31], 2034: [2, 19], 2035: [2, 8], 2036: [1, 28], 2037: [2, 15], 2038: [2, 4], 2039: [1, 24], 2040: [2, 12] };
+
+  function isFestival(d) {
+    const y = d.getFullYear(), m = NEW_YEAR[y];
+    if (!m) return false;
+    const days = Math.round((new Date(y, d.getMonth(), d.getDate()).getTime() - new Date(y, m[0] - 1, m[1]).getTime()) / 86400000);
+    return days === 0 || days === -1;
+  }
+
+  function roundedRect(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  class SpringBox {
+    constructor(box, options) {
+      this.box = box;
+      this.opt = Object.assign({ zIndex: 60, auto: true }, options);
+      this.calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+      this.festival = isFestival(new Date());
+      this.rect = { left: 0, right: 0, top: 0, bottom: 0, width: 0, visible: false };
+      this.k = 1;
+      this.W = 0; this.H = 0; this.dpr = 1;
+      this.time = 0;
+      this.parts = [];       // sparks, paper, smoke, gold leaf, flashes
+      this.sides = [this.makeSide(), this.makeSide()]; // a lantern and a string of firecrackers at each end
+      this.envelopes = [];
+      this.slots = [];
+      this.id = 0;
+      this.fu = { flipped: false, t: 0, sway: 0, swayT: 2 };
+      this.pending = [];     // timed steps of the celebration: [seconds, fn]
+      this.spawnT = 1.5;
+      this.ptr = { x: -999, y: -999, vx: 0, t: 0 };
+      this.dirty = true;
+      this.off = [];
+
+      const canvas = document.createElement('canvas');
+      canvas.setAttribute('aria-hidden', 'true');
+      canvas.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:' + this.opt.zIndex + ';';
+      document.body.appendChild(canvas);
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d');
+
+      this.frame = this.frame.bind(this);
+      this.bind();
+      this.resize();
+      this.readStyle();
+      this.layout();
+      this.last = performance.now();
+      if (this.calm) { // the still scene: lit lanterns, a few envelopes, and the 福 turned over on the festival days
+        for (let i = 0; i < 5; i++) this.spawn(true);
+        if (this.opt.auto && this.festival) { this.fu.flipped = true; this.fu.t = 1; }
+        this.draw();
+      } else {
+        this.raf = requestAnimationFrame(this.frame);
+        if (this.opt.auto && this.festival) this.celebrate();
+      }
+    }
+
+    makeSide() {
+      return { ax: 0, ay: 0, cord: 0, rx: 0, ry: 0, tassel: 0, step: 0, tail: 0, th1: 0, w1: 0, th2: 0, w2: 0, lit: true, fuse: -1, popped: 0, gap: 0, alpha: 1, grow: 1 };
+    }
+
+    /* ---------- lifecycle ---------- */
+
+    bind() {
+      const on = (target, type, fn, opts) => {
+        target.addEventListener(type, fn, opts);
+        this.off.push(() => target.removeEventListener(type, fn, opts));
+      };
+      on(window, 'pointermove', (e) => this.onMove(e), { passive: true });
+      on(window, 'pointerdown', (e) => this.onDown(e));
+      on(window, 'resize', () => { this.resize(); this.layout(); this.dirty = true; if (this.calm) this.draw(); });
+      on(document, 'visibilitychange', () => { this.last = performance.now(); });
+    }
+
+    destroy() {
+      cancelAnimationFrame(this.raf);
+      for (const off of this.off) off();
+      document.body.style.cursor = '';
+      this.canvas.remove();
+    }
+
+    resize() {
+      this.W = window.innerWidth; this.H = window.innerHeight;
+      // a decoration is a soft glow, so on a large or dense screen the canvas is kept at a sensible size and stretched by CSS
+      this.dpr = Math.min(window.devicePixelRatio || 1, 2, Math.max(0.75, Math.sqrt(4e6 / (this.W * this.H))));
+      this.canvas.width = Math.round(this.W * this.dpr);
+      this.canvas.height = Math.round(this.H * this.dpr);
+    }
+
+    readStyle() {
+      const cs = getComputedStyle(this.box);
+      const get = (name, fallback) => (cs.getPropertyValue(name) || '').trim() || fallback;
+      this.col = {
+        red: get('--fest-red', '#d92b2b'),
+        redDark: get('--fest-red-dark', '#a8201f'),
+        gold: get('--fest-gold', '#f2c14e'),
+        cord: get('--fest-cord', '#b9a27a'),
+        paper: get('--fest-paper', '#c8102e'),
+        ink: get('--fest-ink', '#f6d27a'),
+        smoke: get('--fest-smoke', 'rgba(210,210,210,.22)'),
+      };
+    }
+
+    // the input box is measured on resize only; everything hangs from its top corners and top edge
+    layout() {
+      const b = this.box.getBoundingClientRect(), r = this.rect;
+      r.left = b.left; r.top = b.top; r.right = b.right; r.bottom = b.bottom; r.width = b.width;
+      r.visible = b.width > 0 && b.height > 0;
+      const k = this.k = clamp(r.width / REF_WIDTH, 0.55, 1.15);
+      this.sides.forEach((s, i) => {
+        s.ax = (i ? r.right : r.left) + (i ? 15 : -15) * k; // a small hook at the corner of the box
+        s.ay = r.top + 3 * k;
+        s.cord = 9 * k; s.rx = 11 * k; s.ry = 9 * k; s.tassel = 10 * k;
+        s.step = 7 * k; s.tail = 6 * k;
+      });
+      // the 福 stands on the top edge, clear of the greeting above it; the envelopes line up from the right end
+      const size = clamp(0.044 * (r.width + 32), 26, 36); // the greeting's font size
+      this.fu.h = 17 * k;
+      this.fu.x = r.left + Math.max(22 * k, Math.min(80 * k, r.width / 2 - 175 * size / 36 - 17 * k - 8));
+      this.slots = [];
+      for (let i = 0; i < MAX_ENVELOPES; i++) this.slots.push(r.right - (20 + (MAX_ENVELOPES - 1 - i) * 16) * k);
+      this.envW = 13 * k; this.envH = 19 * k;
+      for (const e of this.envelopes) { e.x = this.slots[e.slot]; if (e.state !== 'fall') e.y = r.top; }
+    }
+
+    /* ---------- geometry of one side ---------- */
+
+    lantern(s) { const a = s.cord + s.ry; return { x: s.ax + Math.sin(s.th1) * a, y: s.ay + Math.cos(s.th1) * a }; }
+    pivot(s) { const a = s.cord + 2 * s.ry + s.tassel; return { x: s.ax + Math.sin(s.th1) * a, y: s.ay + Math.cos(s.th1) * a }; }
+    stringLen(s) { return CRACKERS * s.step + s.tail; }
+
+    /* ---------- input ---------- */
+
+    onMove(e) {
+      const p = this.ptr, now = performance.now(), dt = (now - p.t) / 1000;
+      p.vx = dt > 0 && dt < 0.1 ? clamp((e.clientX - p.x) / dt, -1500, 1500) : 0;
+      p.x = e.clientX; p.y = e.clientY; p.t = now;
+      if (!this.calm) {
+        for (const s of this.sides) { // brushing past a lantern sets it swinging
+          const c = this.lantern(s);
+          if (Math.abs(p.x - c.x) < s.rx + 6 && Math.abs(p.y - c.y) < s.ry + 6) s.w1 += p.vx * 0.00035;
+        }
+      }
+      document.body.style.cursor = this.hit(p.x, p.y) ? 'pointer' : '';
+    }
+
+    onDown(e) {
+      const hit = this.hit(e.clientX, e.clientY);
+      if (!hit) return;
+      if (hit.startsWith('string')) this.light(this.sides[+hit.slice(6)]);
+      else if (hit.startsWith('lantern')) { const s = this.sides[+hit.slice(7)]; s.lit = !s.lit; s.w1 += s.lit ? 0.9 : -0.9; }
+      else if (hit === 'fu') this.flipFu();
+      else this.open(this.envelopes.find((q) => q.id === +hit.slice(3)));
+      this.dirty = true;
+      if (this.calm) this.draw();
+    }
+
+    // what is under a point: 'lantern0', 'string1', 'fu', 'env3' or ''
+    hit(x, y) {
+      if (!this.rect.visible) return '';
+      const k = this.k;
+      for (let i = 0; i < 2; i++) {
+        const s = this.sides[i], c = this.lantern(s);
+        if (Math.abs(x - c.x) < s.rx + 5 && Math.abs(y - c.y) < s.ry + 5) return 'lantern' + i;
+      }
+      for (let i = 0; i < 2; i++) {
+        const s = this.sides[i];
+        if (s.fuse >= 0 || (s.popped >= CRACKERS && s.alpha < 1)) continue;
+        const p = this.pivot(s), len = this.stringLen(s);
+        for (let d = 0; d <= len; d += 4) {
+          if (Math.abs(x - (p.x + Math.sin(s.th2) * d)) < 9 * k && Math.abs(y - (p.y + Math.cos(s.th2) * d)) < 5 * k) return 'string' + i;
+        }
+      }
+      const f = this.fu;
+      if (Math.abs(x - f.x) + Math.abs(y - (this.rect.top - f.h)) < f.h + 2) return 'fu';
+      for (const e of this.envelopes) {
+        if (e.state !== 'open' && Math.abs(x - e.x) < this.envW / 2 + 3 && y < e.y + 2 && y > e.y - this.envH - 3) return 'env' + e.id;
+      }
+      return '';
+    }
+
+    /* ---------- fireworks ---------- */
+
+    // Spring Festival Eve or the first day of the lunar year: the celebration starts by itself
+    celebrate() {
+      this.pending.push([0.4, () => { this.sides.forEach((s, i) => { s.lit = true; s.w1 += i ? -0.9 : 0.9; }); }]);
+      this.pending.push([1.0, () => this.flipFu()]);
+      this.pending.push([1.6, () => this.light(this.sides[0])]);
+      this.pending.push([2.2, () => this.light(this.sides[1])]);
+      for (let i = 0; i < 5; i++) this.spawn(true);
+      this.dirty = true;
+    }
+
+    light(s) {
+      if (s.fuse >= 0 || s.popped >= CRACKERS) return;
+      if (this.calm) { s.popped = CRACKERS; s.alpha = 0; s.grow = 0; return; } // no sparks: the string is simply gone
+      s.fuse = 0; s.gap = 0.1;
+    }
+
+    pop(s) {
+      const k = this.k, p = this.pivot(s), d = (CRACKERS - s.popped - 0.5) * s.step;
+      const x = p.x + Math.sin(s.th2) * d, y = p.y + Math.cos(s.th2) * d;
+      this.parts.push({ kind: 'flash', x, y, life: 0.09, max: 0.09 });
+      for (let i = 0; i < 12 && this.parts.length < MAX_PARTS; i++) { // sparks
+        const a = rand(0, TAU), v = rand(50, 230) * k;
+        this.parts.push({ kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, life: rand(0.22, 0.5), max: 0.5, color: Math.random() < 0.5 ? '#ffd98a' : '#ff9a3c', size: rand(0.9, 1.5) * k });
+      }
+      for (let i = 0; i < 6 && this.parts.length < MAX_PARTS; i++) { // red paper
+        const a = rand(-Math.PI, 0), v = rand(40, 170) * k;
+        this.parts.push({ kind: 'paper', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(1.2, 2.2), max: 2.2, rot: rand(0, TAU), vr: rand(-9, 9), ph: rand(0, TAU), w: rand(2.4, 4.2) * k, h: rand(1.4, 2.4) * k, color: Math.random() < 0.6 ? this.col.red : this.col.redDark });
+      }
+      this.parts.push({ kind: 'smoke', x, y, vx: rand(-6, 6), vy: -rand(14, 26), life: 1, max: 1, r: rand(3, 5) * k });
+      s.w2 += (Math.random() < 0.5 ? -1 : 1) * rand(0.5, 1.1); s.w1 += rand(-0.25, 0.25);
+      s.popped++;
+    }
+
+    flipFu() {
+      const f = this.fu;
+      f.flipped = !f.flipped;
+      if (this.calm) { f.t = f.flipped ? 1 : 0; return; }
+      if (!f.flipped) return;
+      for (let i = 0; i < 12 && this.parts.length < MAX_PARTS; i++) { // gold leaf
+        const a = rand(0, TAU), v = rand(30, 120) * this.k;
+        this.parts.push({ kind: 'gold', x: f.x, y: this.rect.top - f.h, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: rand(1.0, 1.8), max: 1.8, rot: rand(0, TAU), vr: rand(-8, 8), ph: rand(0, TAU), size: rand(1.6, 2.6) * this.k });
+      }
+    }
+
+    /* ---------- red envelopes ---------- */
+
+    spawn(resting) {
+      const free = this.slots.map((x, i) => i).filter((i) => !this.envelopes.some((e) => e.slot === i));
+      if (!free.length) return;
+      const slot = free[Math.floor(Math.random() * free.length)];
+      this.envelopes.push({ id: ++this.id, slot, x: this.slots[slot], y: resting ? this.rect.top : -this.envH - 6, state: resting ? 'rest' : 'fall', t: 0, tilt: rand(-0.08, 0.08), ph: rand(0, TAU), vy: rand(62, 88) * this.k });
+    }
+
+    open(e) {
+      if (!e || e.state === 'open') return;
+      if (this.calm) { this.envelopes = this.envelopes.filter((q) => q !== e); return; }
+      e.state = 'open'; e.t = 0;
+    }
+
+    /* ---------- per frame ---------- */
+
+    // returns true while anything is moving
+    step(dt) {
+      const k = this.k, r = this.rect;
+      let active = false;
+      for (let i = this.pending.length - 1; i >= 0; i--) {
+        const p = this.pending[i];
+        if ((p[0] -= dt) > 0) { active = true; continue; }
+        this.pending.splice(i, 1);
+        p[1]();
+      }
+
+      for (const s of this.sides) {
+        // the lantern and the string under it swing as two pendulums, the lower one driven by the upper
+        const a1 = -GRAVITY / (s.cord + s.ry) * Math.sin(s.th1) - 1.3 * s.w1;
+        s.w1 += a1 * dt; s.th1 += s.w1 * dt;
+        const a2 = -GRAVITY / (CRACKERS * s.step * 0.5 + s.tassel) * Math.sin(s.th2) - 1.7 * s.w2 - a1 * 0.6;
+        s.w2 += a2 * dt; s.th2 += s.w2 * dt;
+        if (Math.abs(s.w1) > 0.003 || Math.abs(s.th1) > 0.002 || Math.abs(s.w2) > 0.003 || Math.abs(s.th2) > 0.002) active = true;
+        else { s.w1 = s.th1 = s.w2 = s.th2 = 0; }
+        if (s.fuse >= 0) { // the fuse burns from the bottom up
+          s.fuse += dt; s.gap -= dt; active = true;
+          if (s.gap <= 0) {
+            if (s.popped < CRACKERS) { this.pop(s); s.gap = rand(0.08, 0.15); }
+            else { s.fuse = -1; s.gap = 2; } // the last one has gone: the cord fades, then a new string is hung
+          }
+        } else if (s.popped >= CRACKERS) {
+          s.gap -= dt; active = true;
+          if (s.gap <= 0) {
+            if (s.alpha > 0) s.alpha = Math.max(0, s.alpha - dt / 0.4);
+            else if (s.grow < 1) s.grow = Math.min(1, s.grow + dt / 0.6);
+            else { s.popped = 0; s.alpha = 1; }
+          }
+        }
+      }
+
+      const f = this.fu, target = f.flipped ? 1 : 0;
+      if (f.t !== target) { f.t = clamp(f.t + Math.sign(target - f.t) * dt / 0.45, 0, 1); active = true; }
+      f.swayT -= dt;
+      if (f.swayT <= 0) { f.swayT = rand(3, 6); f.sway = 1; }
+      if (f.sway > 0) { f.sway = Math.max(0, f.sway - dt / 1.6); active = true; } // now and then the paper flutters in a draught
+
+      this.spawnT -= dt;
+      if (this.spawnT <= 0) { this.spawnT = rand(2.2, 3.6); this.spawn(false); }
+      for (let i = this.envelopes.length - 1; i >= 0; i--) {
+        const e = this.envelopes[i];
+        e.t += dt;
+        if (e.state === 'fall') {
+          e.y += e.vy * dt;
+          if (e.y >= r.top) { e.y = r.top; e.state = 'rest'; e.t = 0; }
+          active = true;
+        } else if (e.state === 'open') {
+          active = true;
+          if (e.t > 0.6) this.envelopes.splice(i, 1);
+        }
+      }
+
+      for (let i = this.parts.length - 1; i >= 0; i--) {
+        const p = this.parts[i];
+        p.life -= dt;
+        if (p.life <= 0) { this.parts[i] = this.parts[this.parts.length - 1]; this.parts.pop(); continue; }
+        if (p.kind === 'spark') {
+          const drag = Math.exp(-3.2 * dt);
+          p.vx *= drag; p.vy = p.vy * drag + 520 * k * dt;
+          p.x += p.vx * dt; p.y += p.vy * dt;
+        } else if (p.kind === 'paper' || p.kind === 'gold') { // light paper: it slows down, flutters and lands on the top edge
+          const drag = Math.exp(-4.2 * dt);
+          p.vx *= drag; p.vy = p.vy * drag + (p.kind === 'gold' ? 210 : 300) * k * dt;
+          p.ph += dt * 6; p.rot += p.vr * dt;
+          p.x += (p.vx + Math.sin(p.ph) * 14) * dt; p.y += p.vy * dt;
+          if (p.vy > 0 && p.y >= r.top - 0.5 && p.x > r.left && p.x < r.right) { p.y = r.top - 0.5; p.vx = 0; p.vy = 0; p.vr = 0; }
+        } else if (p.kind === 'smoke') { p.x += p.vx * dt; p.y += p.vy * dt; }
+      }
+      if (this.parts.length) active = true;
+      return active;
+    }
+
+    frame(now) {
+      this.raf = requestAnimationFrame(this.frame);
+      const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
+      this.last = now;
+      if (!this.rect.visible) return;
+      this.time += dt;
+      const active = this.step(dt);
+      if (!active && !this.dirty) return;
+      this.draw();
+      this.dirty = active;
+    }
+
+    /* ---------- drawing ---------- */
+
+    draw() {
+      const { ctx, dpr, W, H } = this;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      if (!this.rect.visible) return;
+      ctx.lineCap = 'round';
+      for (const s of this.sides) this.drawSide(s);
+      this.drawFu();
+      for (const e of this.envelopes) this.drawEnvelope(e);
+      for (const p of this.parts) this.drawPart(p);
+    }
+
+    drawSide(s) {
+      const { ctx } = this, r = this.rect, c = this.lantern(s);
+      ctx.strokeStyle = this.col.cord; ctx.lineWidth = 1;
+      ctx.beginPath(); // the hook at the corner of the input box, and the cord
+      ctx.moveTo(s === this.sides[0] ? r.left : r.right, r.top + 1);
+      ctx.lineTo(s.ax, s.ay);
+      ctx.lineTo(c.x - Math.sin(s.th1) * s.ry, c.y - Math.cos(s.th1) * s.ry);
+      ctx.stroke();
+      this.drawLantern(s, c);
+      this.drawString(s);
+    }
+
+    drawLantern(s, c) {
+      const { ctx } = this, k = this.k, rx = s.rx, ry = s.ry;
+      ctx.save();
+      ctx.translate(c.x, c.y); ctx.rotate(-s.th1);
+      if (s.lit) { // the glow
+        const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 30 * k);
+        glow.addColorStop(0, 'rgba(255,176,90,0.34)'); glow.addColorStop(1, 'rgba(255,176,90,0)');
+        ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(0, 0, 30 * k, 0, TAU); ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      ctx.fillStyle = this.col.gold; // the two caps
+      ctx.fillRect(-3.2 * k, -ry - 1.6 * k, 6.4 * k, 2.6 * k);
+      ctx.fillRect(-3.2 * k, ry - 1 * k, 6.4 * k, 2.6 * k);
+      const body = ctx.createRadialGradient(0, -ry * 0.2, ry * 0.1, 0, 0, rx * 1.05);
+      if (s.lit) { body.addColorStop(0, '#ff9a62'); body.addColorStop(0.55, this.col.red); body.addColorStop(1, this.col.redDark); }
+      else { body.addColorStop(0, '#9c2b28'); body.addColorStop(1, '#6f1818'); }
+      ctx.fillStyle = body;
+      ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = s.lit ? 'rgba(255,214,130,0.55)' : 'rgba(0,0,0,0.22)'; ctx.lineWidth = 0.8 * k; // the ribs
+      for (const f of [0.38, 0.72]) { ctx.beginPath(); ctx.ellipse(0, 0, rx * f, ry, 0, 0, TAU); ctx.stroke(); }
+      ctx.strokeStyle = this.col.red; ctx.lineWidth = 1.2 * k; // the tassel
+      ctx.beginPath(); ctx.moveTo(0, ry + 1.6 * k); ctx.lineTo(0, ry + s.tassel - 3 * k); ctx.stroke();
+      ctx.strokeStyle = this.col.gold; ctx.lineWidth = 0.8 * k;
+      for (const dx of [-1.4, 0, 1.4]) { ctx.beginPath(); ctx.moveTo(0, ry + s.tassel - 4 * k); ctx.lineTo(dx * k, ry + s.tassel); ctx.stroke(); }
+      ctx.restore();
+    }
+
+    drawString(s) {
+      const { ctx } = this, k = this.k, p = this.pivot(s), left = CRACKERS - s.popped;
+      const vis = s.popped >= CRACKERS ? (s.alpha > 0 ? s.alpha : s.grow) : 1;
+      if (vis <= 0) return;
+      ctx.save();
+      ctx.globalAlpha = vis;
+      ctx.translate(p.x, p.y); ctx.rotate(-s.th2);
+      // the cord: what is left of it, or the whole of it while it fades
+      const end = s.popped >= CRACKERS ? this.stringLen(s) : left * s.step + (left === CRACKERS ? s.tail : 0);
+      ctx.strokeStyle = this.col.cord; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, end); ctx.stroke();
+      for (let i = 0; i < left; i++) { // the firecrackers, left and right of the cord
+        ctx.save();
+        ctx.translate(0, (i + 0.5) * s.step); ctx.rotate((i % 2 ? 1 : -1) * 0.62);
+        ctx.fillStyle = this.col.red; roundedRect(ctx, -5.5 * k, -2.5 * k, 11 * k, 5 * k, 1.2 * k); ctx.fill();
+        ctx.fillStyle = this.col.gold;
+        ctx.fillRect(-5.5 * k, -2.5 * k, 1.6 * k, 5 * k); ctx.fillRect(3.9 * k, -2.5 * k, 1.6 * k, 5 * k);
+        ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(-3.9 * k, -2.5 * k, 7.8 * k, 1.2 * k);
+        ctx.restore();
+      }
+      if (s.fuse >= 0 && left > 0) { // the spark at the end of the fuse
+        const y = left * s.step;
+        ctx.globalCompositeOperation = 'lighter';
+        const glow = ctx.createRadialGradient(0, y, 0, 0, y, 7 * k);
+        glow.addColorStop(0, 'rgba(255,220,150,0.9)'); glow.addColorStop(1, 'rgba(255,160,60,0)');
+        ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, y, 7 * k, 0, TAU); ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, y, 1.4 * k, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    drawFu() {
+      const { ctx } = this, k = this.k, f = this.fu, h = f.h, side = h * Math.SQRT2;
+      const sway = this.calm ? 0 : 0.045 * Math.sin(this.time * 5.2) * Math.sin(Math.PI * (1 - f.sway));
+      ctx.save();
+      ctx.translate(f.x, this.rect.top - Math.sin(Math.PI * f.t) * 5 * k); // it stands on its lower corner, and hops a little as it turns
+      ctx.rotate(sway);
+      ctx.translate(0, -h);
+      ctx.rotate(Math.PI * ease(f.t)); // upside down: 倒福
+      ctx.save();
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = this.col.paper; ctx.fillRect(-side / 2, -side / 2, side, side);
+      ctx.strokeStyle = this.col.gold; ctx.lineWidth = k; ctx.strokeRect(-side / 2 + 1.8 * k, -side / 2 + 1.8 * k, side - 3.6 * k, side - 3.6 * k);
+      ctx.restore();
+      ctx.fillStyle = this.col.ink;
+      ctx.font = (15 * k).toFixed(1) + 'px ' + INK;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('福', 0, 0.6 * k);
+      ctx.restore();
+    }
+
+    drawEnvelope(e) {
+      const { ctx } = this, k = this.k, w = this.envW, h = this.envH;
+      let dx = 0, rot = e.tilt, flap = 0, coin = -1, fade = 1;
+      if (e.state === 'fall') { // it sways as it falls, and straightens as it lands
+        const far = clamp((this.rect.top - e.y) / (60 * k), 0, 1);
+        dx = Math.sin(e.t * 2.4 + e.ph) * 5 * k * far;
+        rot += Math.sin(e.t * 2.4 + e.ph + 1.2) * 0.22 * far;
+      } else if (e.state === 'open') {
+        const t = e.t / 0.6;
+        flap = clamp(t / 0.25, 0, 1); coin = clamp((t - 0.12) / 0.55, 0, 1); fade = 1 - clamp((t - 0.72) / 0.28, 0, 1);
+      }
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.translate(e.x + dx, e.y); ctx.rotate(rot);
+      ctx.fillStyle = this.col.red; ctx.fillRect(-w / 2, -h, w, h);
+      ctx.fillStyle = this.col.redDark; // the flap, and its seal
+      ctx.beginPath(); ctx.moveTo(-w / 2, -h); ctx.lineTo(w / 2, -h); ctx.lineTo(0, -h + h * (0.42 - 0.3 * flap)); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = this.col.gold; ctx.beginPath(); ctx.arc(0, -h + h * (0.42 - 0.3 * flap), 1.7 * k, 0, TAU); ctx.fill();
+      if (coin >= 0) { // the coin hops out
+        const cy = -h * 0.75 - Math.sin(Math.PI * coin) * 20 * k;
+        ctx.fillStyle = this.col.gold; ctx.beginPath(); ctx.arc(0, cy, 4.2 * k, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#b8862b'; ctx.lineWidth = 0.8 * k; ctx.stroke();
+        ctx.fillStyle = '#8a5a1a'; ctx.fillRect(-1.1 * k, cy - 1.1 * k, 2.2 * k, 2.2 * k);
+      }
+      ctx.restore();
+    }
+
+    drawPart(p) {
+      const { ctx } = this, k = this.k;
+      if (p.kind === 'spark') {
+        ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, TAU); ctx.fill();
+      } else if (p.kind === 'flash') {
+        const f = p.life / p.max, glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 18 * k);
+        glow.addColorStop(0, 'rgba(255,250,220,' + f + ')'); glow.addColorStop(0.4, 'rgba(255,200,110,' + (0.6 * f) + ')'); glow.addColorStop(1, 'rgba(255,160,60,0)');
+        ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 18 * k, 0, TAU); ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+      } else if (p.kind === 'paper' || p.kind === 'gold') {
+        ctx.globalAlpha = clamp(p.life / 0.3, 0, 1);
+        ctx.save();
+        ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+        ctx.fillStyle = p.kind === 'gold' ? this.col.gold : p.color;
+        if (p.kind === 'gold') ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size); else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      } else { // smoke
+        const f = 1 - p.life / p.max, rad = p.r + f * 12 * k, puff = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad);
+        puff.addColorStop(0, this.col.smoke); puff.addColorStop(1, 'rgba(210,210,210,0)');
+        ctx.globalAlpha = 1 - f; ctx.fillStyle = puff;
+        ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, TAU); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  window.SpringBox = {
+    mount(element, options) { return new SpringBox(element, options); },
+  };
+})();
+
+/* ---------- demo page: greeting + input box ---------- */
+const composer = document.getElementById('composer');
+const input = document.getElementById('input');
+
+function autosize() {
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 180) + 'px';
+}
+input.addEventListener('input', autosize);
+
+// mount the decorations on the input box
+let fest = SpringBox.mount(composer);
+
+// the lantern in the corner is a switch: it turns the decorations off, and on again
+const close = document.getElementById('close');
+close.addEventListener('click', () => {
+  if (fest) { fest.destroy(); fest = null; } else fest = SpringBox.mount(composer);
+  close.classList.toggle('off', !fest);
+  close.setAttribute('aria-pressed', fest ? 'false' : 'true');
+});
+</script>
+</body>
+</html>
