@@ -49,7 +49,8 @@ christmas/
 
 ## Implementation notes
 
-- All sizes scale with "input box width ÷ 1045"; 1045 is the pixel width of the input box in the original demo recording.
+- All sizes scale with "input box width ÷ 1045"; 1045 is the pixel width of the input box in the original demo recording, which is 1.6× the size on the page (the box is 656 px wide).
+- The demo page follows the original screenshot: the input box is 656 × 102 px with 12 px corners. Hit areas of at least 44 px and a keyboard focus ring follow Apple's Human Interface Guidelines.
 - The snow layer lies on the flat part of the input box's top edge only: it stops where the rounded corners begin. Balls follow the top outline round the corners and roll off the side. The corner radius is read from the element's computed style.
 - The snow layer is a one-dimensional height field, one thickness per column, with angle-of-repose slumping and corner rounding.
 - A snowball is a circle with area. A ball in hand that is dragged along sits on the top edge of the input box and eats the snow inside its own body, so the path behind it is bare; half of the snow it eats becomes its own volume. A ball that stands still, or one that has been let go, rests in the snow. A snowball grows up to a largest radius of 50 px times the size scale; the biggest ball in the original video is about 45 px in radius.

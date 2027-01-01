@@ -46,7 +46,8 @@ newyear/
 
 ## Implementation notes
 
-- All sizes scale with "input box width ÷ 1045", the same reference width as the `christmas` style.
+- All sizes scale with "input box width ÷ 869", the width the firework sizes were tuned at.
+- The demo page follows the original screenshot: the input box is 656 × 102 px with 12 px corners. Hit areas of at least 44 px and a keyboard focus ring follow Apple's Human Interface Guidelines.
 - The canvas covers the page and is cut out around the input box's rounded rectangle, so sparks never cross the box. It is capped at about four megapixels and stretched by CSS, so a large or dense screen stays smooth; a star's head is drawn once per colour and then stamped.
 - A firework is a shell that rises for 0.42 s and bursts into 7–150 stars. Stars are drawn additively with a trail, a coloured head and a white core; they slow down in the air, fall and flicker out. Each type gives its stars their own speed, air drag, gravity and trail: a chrysanthemum's stars all leave at one speed, so from the side the ball shows a bright rim, a sparser middle and long streaks; a peony is a thicker ball drawn as clean dots, with a smaller ball of another colour inside it; a willow's stars burn long and droop; a palm's arms rise, spread and arch over, shedding a plume of small sparks along their path; a strobe's stars blink on and off as they drift down.
 - The New Year's Day show is a list of shells (second, place along the box, type, colour, size, height) fired in flights with a pause between them; every shell is fired a little off its place in the list, so no two shows are the same. A small shell is drawn with fewer, smaller and dimmer stars, as a distant one.

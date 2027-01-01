@@ -7,12 +7,13 @@
 <title>Let it snow — a snowy input box</title>
 <style>
   :root {
-    --bg: #171717;
-    --fg: #ffffff;
-    --muted: #939393;
-    --box: #2a2a2a;
-    --line: #363636;
+    --bg: #191919;
+    --fg: #efefef;
+    --muted: #8e8e8e;
+    --box: #303030;
+    --line: #383838;
     --line-strong: #5a5a5a;
+    --ring: #0a84ff; /* keyboard focus ring */
     --cloud: #d97757;
     /* Snow colors: override these CSS variables on the page */
     --snow: #ffffff;
@@ -44,26 +45,26 @@
     flex-direction: column;
     align-items: center;
     justify-content: flex-start;
-    padding: min(44.5vh, calc(100vh - 260px)) 16px 0;
+    padding: min(max(34.9vh, 195px), calc(100vh - 250px)) 16px 0;
   }
 
   /* Greeting */
   .greeting {
     display: flex;
     align-items: center;
-    gap: 12px;
-    margin: 0 0 25px;
+    gap: 8px;
+    margin: 0 0 15px;
     font-family: "Source Serif 4", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
-    font-size: clamp(26px, 4.4vw, 35px);
+    font-size: clamp(26px, 4.4vw, 36px);
     font-weight: 400;
     letter-spacing: .005em;
   }
-  .greeting .cloud { flex: none; width: 36px; height: 36px; color: var(--cloud); }
+  .greeting .cloud { flex: none; width: 32px; height: 32px; color: var(--cloud); }
 
   /* Input box */
   .composer {
     width: 100%;
-    max-width: 789px;
+    max-width: 656px;
     background: var(--box);
     border: 1px solid var(--line);
     border-radius: 12px;
@@ -73,9 +74,9 @@
   textarea {
     display: block;
     width: 100%;
-    min-height: 79px;
+    min-height: 64px;
     max-height: 180px;
-    padding: 15px 17px 4px;
+    padding: 8px 16px 8px;
     border: 0;
     outline: 0;
     resize: none;
@@ -83,22 +84,22 @@
     background: transparent;
     color: inherit;
     font: inherit;
-    line-height: 1.55;
+    line-height: 1.6;
   }
   textarea::placeholder { color: var(--muted); }
 
-  .toolbar { display: flex; align-items: center; padding: 3px 31px 11px 9px; }
+  .toolbar { display: flex; align-items: center; padding: 2px 7px 6px; }
   .tool {
-    width: 28px; height: 28px;
+    position: relative;
+    width: 28px; height: 28px; padding: 0;
     display: grid; place-items: center;
     border: 0;
     border-radius: 50%;
     background: transparent;
-    color: var(--muted);
+    color: var(--fg);
     cursor: pointer;
   }
-  .tool.plus { width: 28px; height: 28px; }
-  .tool + .tool { margin-left: 13px; }
+  .tool + .tool { margin-left: 8px; }
   .grow { flex: 1; }
 
   /* Switch in the top-right corner of the page */
@@ -115,14 +116,20 @@
 
   /* Row of buttons under the input box */
   .meta {
-    width: 100%; max-width: 789px;
+    width: 100%; max-width: 656px;
     display: flex; justify-content: space-between; align-items: center;
-    padding: 0 46px 0 18px; margin-top: 15px;
+    padding: 0 24px 0 16px; margin-top: 10px;
     height: 24px;
   }
   .meta button { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-  .meta .model { display: inline-flex; align-items: center; gap: 12px; }
-  .meta .model button:last-child { margin-left: 26px; }
+  .meta .model { display: inline-flex; align-items: center; gap: 9px; }
+  .meta .model button:last-child { margin-left: 22px; }
+
+  /* Apple's guidelines as a reference: hit areas of at least 44 px, a focus ring for the keyboard, and no motion when the system asks for less */
+  .tool::after, .close::after { content: ""; position: absolute; inset: -8px -4px; }
+  .close::after { inset: -6px; }
+  .tool:focus-visible, .close:focus-visible, .composer:has(textarea:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
@@ -136,14 +143,14 @@
     <textarea id="input" rows="1" placeholder="How can I help you today?"></textarea>
     <div class="toolbar">
       <button class="tool plus" type="button" aria-label="Add">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5.8v12.4M5.8 12h12.4"/></svg>
       </button>
       <span class="grow"></span>
       <button class="tool" type="button" aria-label="Voice input">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/></svg>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9.5" y="4.2" width="5" height="8" rx="2.5"/><path d="M6.2 11.2a5.8 5.8 0 0 0 11.6 0M12 17v1.2"/></svg>
       </button>
       <button class="tool" type="button" aria-label="Voice mode">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 10v4M8.5 7v10M12 4.5v15M15.5 7v10M19 10v4"/></svg>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 10.25v3.5M9 8.25v7.5M12 4.5v15M15 8.25v7.5M18 10.25v3.5"/></svg>
       </button>
     </div>
   </div>
@@ -183,7 +190,7 @@
  *      touching them; pressed down through one, from above its head to the top edge of the input box, it collapses it.
  *   6. Snowballs that roll off either end of the input box fall; a ball in hand dragged below the top edge of the input box stays on the ground, and is let go only at the two ends, when the cursor goes below the middle of the box there; cleared snow slowly builds back up. Snowmen do not grow back.
  *
- * All sizes scale with "input box width / 1045"; 1045 is the pixel width of the input box in the original demo video.
+ * All sizes scale with "input box width / 1045"; 1045 is the pixel width of the input box in the original demo video, which is recorded at 1.6× (the box is 656 px wide on the page).
  *
  * Options (all optional):
  *   snowfall  snowfall intensity multiplier, default 1
