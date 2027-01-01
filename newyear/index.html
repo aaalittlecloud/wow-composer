@@ -159,7 +159,7 @@
  *
  * Behaviour:
  *   1. Every three bytes typed into the input box launch a firework of a random type and colour: it rises from the top
- *      edge of the box and bursts above it. The types are a chrysanthemum, a peony, a willow, a palm, a crossette and
+ *      edge of the box and bursts above it. The types are a chrysanthemum, a peony, a willow, a palm and
  *      a strobe. A third of the fireworks are small and distant.
  *   2. The colours are the flame colours of seven metal salts: sodium, strontium, calcium, barium, copper, potassium
  *      and magnesium.
@@ -186,7 +186,7 @@
 
   const REF_WIDTH = 1045;     // the input box width the sizes are measured at
   const FLAME_COLORS = ['#FFD76A', '#FF4D4F', '#FF9F43', '#5CFF8F', '#4FD2FF', '#B07CFF', '#F4F6FF']; // sodium, strontium, calcium, barium, copper, potassium, magnesium
-  const SHAPES = ['chrysanthemum', 'peony', 'willow', 'palm', 'crossette', 'strobe'];
+  const SHAPES = ['chrysanthemum', 'peony', 'willow', 'palm', 'strobe'];
   const RISE = 0.42;          // seconds a shell takes to rise
   const SPREAD = 165;         // px (times the size scale) the sparks of a full-size firework spread to
   const MAX_SHELLS = 10;      // rising at once
@@ -196,12 +196,12 @@
   const SHOW = [
     // 1. far away: small shells scattered along the horizon
     [0.3, 0.2, 'peony', 1, 0.5, 0.78], [0.55, 0.63, 'chrysanthemum', 4, 0.55, 0.7], [0.85, 0.86, 'peony', 5, 0.48, 0.76], [1.1, 0.4, 'peony', 0, 0.45, 0.82], [1.4, 0.08, 'strobe', 6, 0.5, 0.8],
-    // 2. closer: a crossette, a willow, a chrysanthemum
-    [2.1, 0.28, 'crossette', 4, 0.9, 0.42], [2.4, 0.7, 'willow', 0, 0.85, 0.3], [2.75, 0.48, 'chrysanthemum', 1, 0.8, 0.42], [2.6, 0.93, 'peony', 3, 0.45, 0.8],
+    // 2. closer: a peony, a willow, a chrysanthemum
+    [2.1, 0.28, 'peony', 4, 0.9, 0.42], [2.4, 0.7, 'willow', 0, 0.85, 0.3], [2.75, 0.48, 'chrysanthemum', 1, 0.8, 0.42], [2.6, 0.93, 'peony', 3, 0.45, 0.8],
     // 3. colour: three big ones and two small ones behind
     [3.9, 0.15, 'chrysanthemum', 5, 0.85, 0.34], [4.15, 0.46, 'peony', 0, 0.95, 0.22], [4.4, 0.8, 'chrysanthemum', 4, 0.8, 0.4], [4.05, 0.3, 'peony', 1, 0.45, 0.82], [4.3, 0.63, 'strobe', 6, 0.5, 0.78],
-    // 4. the climax: the big one, a willow, a crossette, small ones far out
-    [5.6, 0.32, 'peony', 1, 1.25, 0.18], [5.95, 0.76, 'willow', 0, 1.05, 0.22], [6.3, 0.54, 'crossette', 3, 0.9, 0.4], [5.8, 0.06, 'peony', 5, 0.45, 0.8], [6.15, 0.94, 'peony', 4, 0.45, 0.78],
+    // 4. the climax: the big one, a willow, a chrysanthemum, small ones far out
+    [5.6, 0.32, 'peony', 1, 1.25, 0.18], [5.95, 0.76, 'willow', 0, 1.05, 0.22], [6.3, 0.54, 'chrysanthemum', 3, 0.9, 0.4], [5.8, 0.06, 'peony', 5, 0.45, 0.8], [6.15, 0.94, 'peony', 4, 0.45, 0.78],
     // 5. the tail: a palm, a strobe, a peony
     [7.5, 0.5, 'palm', 0, 1.0, 0.75], [7.75, 0.25, 'strobe', 6, 0.9, 0.4], [8.0, 0.75, 'peony', 1, 0.8, 0.45], [7.9, 0.52, 'peony', 0, 0.45, 0.82],
   ];
@@ -344,11 +344,6 @@
         for (let i = 0; i < 7; i++) this.star(s, -Math.PI / 2 + (i - 3) * 0.27 + rand(-0.1, 0.1), V * rand(1.1, 1.6), rand(1.8, 2.1), s.color, { drag: 0.9, fall: 260, size: 2, keep: 6, comet: true, shed: 0 });
       } else if (shape === 'strobe') { // a cloud of small stars that blink on and off as they drift down
         for (let i = 0; i < n(150); i++) this.star(s, rand(0, TAU), V * rand(0.3, 1) * ball(), rand(1.4, 2.2), s.color, { drag: 1.3, fall: 170, size: 1.8, keep: 6, strobe: true });
-      } else if (shape === 'crossette') { // bright stars fly out in all directions, near and far, and then each bursts into four
-        for (let i = 0; i < 10; i++) {
-          const u = 2 * ((0.5 + i * 0.618) % 1) - 1; // the ten stars are spread evenly over a sphere, so some fly towards the viewer and stay near the middle
-          this.star(s, (i + rand(-0.3, 0.3)) * TAU / 10, V * 1.25 * Math.sqrt(1 - u * u), 1, s.color, { keep: 22, size: 3.2, split: rand(0.42, 0.62) });
-        }
       } else if (shape === 'peony') { // a ball of clean dots with a smaller ball of another colour inside it
         for (let i = 0; i < n(100); i++) this.star(s, rand(0, TAU), V * rand(0.65, 1) * ball(), rand(0.9, 1.3), s.color, { keep: 10 });
         for (let i = 0; i < n(44); i++) this.star(s, rand(0, TAU), V * rand(0.22, 0.5) * ball(), rand(0.75, 1.05), s.inner, { keep: 12, size: 1.3 });
@@ -370,20 +365,6 @@
       p.dim = 0.3 + 0.7 * Math.min(1, s.size);
       p.trail = [s.x, s.y1];
       this.sparks.push(p);
-    }
-
-    // a crossette star bursts into four, at right angles to each other
-    split(p) {
-      const a = rand(0, TAU);
-      this.flashes.push({ x: p.x, y: p.y, color: p.color, size: 0.3, t: 0 }); // the pop
-      for (let i = 0; i < 4 && this.sparks.length < MAX_SPARKS; i++) {
-        const b = a + i * Math.PI / 2, sp = Math.max(Math.hypot(p.vx, p.vy) * 0.9, 70 * this.k) * rand(0.85, 1.15), life = rand(0.75, 1.0);
-        this.sparks.push({
-          x: p.x, y: p.y, vx: Math.cos(b) * sp, vy: Math.sin(b) * sp,
-          life, max: life, color: p.color, drag: 1.3, fall: 120, twinkle: rand(0, TAU),
-          keep: 34, size: p.size * 0.7, dim: p.dim, trail: [p.x, p.y],
-        });
-      }
     }
 
     step(dt) {
@@ -421,10 +402,7 @@
             });
           }
         }
-        if (p.split !== undefined && (p.split -= dt) <= 0) { // a crossette star splits into four
-          this.sparks[i] = this.sparks[this.sparks.length - 1]; this.sparks.pop();
-          this.split(p);
-        } else if (p.life <= 0) { this.sparks[i] = this.sparks[this.sparks.length - 1]; this.sparks.pop(); }
+        if (p.life <= 0) { this.sparks[i] = this.sparks[this.sparks.length - 1]; this.sparks.pop(); }
       }
       for (let i = this.flashes.length - 1; i >= 0; i--) {
         const f = this.flashes[i];
