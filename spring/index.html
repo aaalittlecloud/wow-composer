@@ -425,7 +425,7 @@
         const a = rand(0, TAU), v = rand(60, 260) * k;
         this.parts.push({ kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: rand(0.18, 0.42), max: 0.42, color: Math.random() < 0.5 ? '#ffd98a' : '#ff9a3c', size: rand(0.8, 1.4) * k });
       }
-      for (let i = 0; i < 10 && this.parts.length < MAX_PARTS; i++) { // red paper: it flutters down and stays on the top edge for a while
+      for (let i = 0; i < 10 && this.parts.length < MAX_PARTS; i++) { // red paper: it flutters down beside the box
         const a = rand(-Math.PI, 0), v = rand(40, 210) * k;
         this.parts.push({ kind: 'paper', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(2.2, 3.6), max: 3.6, rot: rand(0, TAU), vr: rand(-10, 10), ph: rand(0, TAU), w: rand(1.6, 4.4) * k, h: rand(1.1, 2.4) * k, color: Math.random() < 0.6 ? this.col.red : this.col.redDark });
       }
@@ -533,12 +533,20 @@
           const drag = Math.exp(-3.2 * dt);
           p.vx *= drag; p.vy = p.vy * drag + 520 * k * dt;
           p.x += p.vx * dt; p.y += p.vy * dt;
-        } else if (p.kind === 'paper' || p.kind === 'gold') { // light paper: it slows down, flutters and lands on the top edge
+        } else if (p.kind === 'paper' || p.kind === 'gold') { // light paper: it slows down and flutters
           const drag = Math.exp(-4.2 * dt);
           p.vx *= drag; p.vy = p.vy * drag + (p.kind === 'gold' ? 210 : 300) * k * dt;
           p.ph += dt * 6; p.rot += p.vr * dt;
-          p.x += (p.vx + Math.sin(p.ph) * 14) * dt; p.y += p.vy * dt;
-          if (p.vy > 0 && p.y >= r.top - 0.5 && p.x > r.left && p.x < r.right) { p.y = r.top - 0.5; p.vx = 0; p.vy = 0; p.vr = 0; }
+          if (p.y < r.top - 0.5) p.above = true; // it has been above the top edge
+          if (!p.rest) { p.x += (p.vx + (p.wall ? 0 : Math.sin(p.ph) * 14)) * dt; p.y += p.vy * dt; }
+          if (p.rest) { /* lying on the top edge until its life runs out */ }
+          else if (p.above && p.vy > 0 && p.y >= r.top - 0.5 && p.x > r.left && p.x < r.right) { p.y = r.top - 0.5; p.vx = 0; p.vy = 0; p.vr = 0; p.rest = true; } // it came down onto the top edge
+          else if (p.y >= r.top - 0.5 && p.y < r.bottom + 10 * k && p.x > r.left - 3 * k && p.x < r.right + 3 * k) { // the input box is solid: a scrap that flies towards it bounces off its side and falls beside it
+            const left = p.x < (r.left + r.right) / 2;
+            p.x = left ? r.left - 3 * k : r.right + 3 * k;
+            if (p.vx * (left ? 1 : -1) > 0) p.vx = -p.vx * 0.3;
+            p.wall = true;
+          }
         } else if (p.kind === 'smoke') { p.x += p.vx * dt; p.y += p.vy * dt; }
       }
       if (this.parts.length) active = true;

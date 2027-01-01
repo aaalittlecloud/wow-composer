@@ -51,6 +51,7 @@ spring/
 - The demo page follows the original screenshot of the chat page: the input box is 656 × 102 px with 12 px corners. Hit areas of at least 44 px and a keyboard focus ring follow Apple's Human Interface Guidelines.
 - The canvas covers the page, is capped at about four megapixels and is redrawn only while something moves.
 - A lantern and the string under it swing as two pendulums, the lower one driven by the upper. Brushing past a lantern, clicking it and every pop add a little velocity.
+- Red paper and gold leaf are light: they slow down, flutter, and come to rest on the top edge only when they fall onto it from above. The input box is solid, so scraps that fly towards it bounce off its side and fall beside it.
 - The 福 is drawn with the brush fonts of the system (STXingkai, STKaiti, KaiTi, …) and falls back to any CJK font.
 - The festival days come from a small table of the first day of the lunar year for 2024–2040; outside those years nothing starts by itself.
 
