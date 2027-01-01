@@ -34,7 +34,7 @@ const fest = SpringBox.mount(document.querySelector('.composer'), {
 
 The switch in the demo page is not part of `SpringBox`: it calls `destroy()` and `mount()`.
 
-Override the decoration colours with CSS variables: `--fest-red`, `--fest-red-dark`, `--fest-gold`, `--fest-cord`, `--fest-paper`, `--fest-ink`, `--fest-smoke`.
+Override the decoration colours with CSS variables: `--fest-red`, `--fest-red-dark`, `--fest-gold`, `--fest-cord`, `--fest-paper`, `--fest-ink`, `--fest-label`, `--fest-smoke`.
 
 ## Layout
 

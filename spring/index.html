@@ -22,6 +22,7 @@
     --fest-cord: #b9a27a;
     --fest-paper: #c8102e;
     --fest-ink: #f6d27a;
+    --fest-label: #f5cf4a;
     --fest-smoke: rgba(210, 210, 210, .22);
   }
 
@@ -200,9 +201,9 @@
   const ease = (t) => t * t * (3 - 2 * t);
 
   const REF_WIDTH = 656;   // the input box width the decoration sizes are measured at
-  const CRACKERS = 8;      // firecrackers on a string
+  const CRACKERS = 16;     // firecrackers on a string
   const MAX_ENVELOPES = 9;
-  const MAX_PARTS = 420;
+  const MAX_PARTS = 700;
   const GRAVITY = 620;     // px/s² for the swinging decorations: slower than real pendulums of this size, which would look jittery
   const INK = '"STXingkai", "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "SimSun", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", serif';
   // the first day of the lunar year, 2024-2040; the day before is Spring Festival Eve
@@ -272,7 +273,7 @@
     }
 
     makeSide() {
-      return { ax: 0, ay: 0, cord: 0, rx: 0, ry: 0, tassel: 0, step: 0, tail: 0, th1: 0, w1: 0, th2: 0, w2: 0, lit: true, fuse: -1, popped: 0, gap: 0, alpha: 1, grow: 1 };
+      return { ax: 0, ay: 0, cord: 0, rx: 0, ry: 0, tassel: 0, step: 0, tail: 0, th1: 0, w1: 0, th2: 0, w2: 0, dir: 1, kick: 1, lit: true, fuse: -1, popped: 0, gap: 0, alpha: 1, grow: 1 };
     }
 
     /* ---------- lifecycle ---------- */
@@ -313,6 +314,7 @@
         cord: get('--fest-cord', '#b9a27a'),
         paper: get('--fest-paper', '#c8102e'),
         ink: get('--fest-ink', '#f6d27a'),
+        label: get('--fest-label', '#f5cf4a'),
         smoke: get('--fest-smoke', 'rgba(210,210,210,.22)'),
       };
     }
@@ -325,9 +327,10 @@
       const k = this.k = clamp(r.width / REF_WIDTH, 0.55, 1.15);
       this.sides.forEach((s, i) => {
         s.ax = (i ? r.right : r.left) + (i ? 15 : -15) * k; // a small hook at the corner of the box
+        s.dir = i ? -1 : 1; // which way is towards the box
         s.ay = r.top + 3 * k;
-        s.cord = 9 * k; s.rx = 11 * k; s.ry = 9 * k; s.tassel = 10 * k;
-        s.step = 7 * k; s.tail = 6 * k;
+        s.cord = 8 * k; s.rx = 11 * k; s.ry = 9 * k; s.tassel = 9 * k;
+        s.step = 3.8 * k; s.tail = 6 * k;
       });
       // the 福 stands on the top edge, clear of the greeting above it; the envelopes line up from the right end
       const size = clamp(0.044 * (r.width + 32), 26, 36); // the greeting's font size
@@ -410,23 +413,23 @@
     light(s) {
       if (s.fuse >= 0 || s.popped >= CRACKERS) return;
       if (this.calm) { s.popped = CRACKERS; s.alpha = 0; s.grow = 0; return; } // no sparks: the string is simply gone
-      s.fuse = 0; s.gap = 0.1;
+      s.fuse = 0; s.gap = 0.14;
     }
 
     pop(s) {
       const k = this.k, p = this.pivot(s), d = (CRACKERS - s.popped - 0.5) * s.step;
       const x = p.x + Math.sin(s.th2) * d, y = p.y + Math.cos(s.th2) * d;
-      this.parts.push({ kind: 'flash', x, y, life: 0.09, max: 0.09 });
-      for (let i = 0; i < 12 && this.parts.length < MAX_PARTS; i++) { // sparks
-        const a = rand(0, TAU), v = rand(50, 230) * k;
-        this.parts.push({ kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, life: rand(0.22, 0.5), max: 0.5, color: Math.random() < 0.5 ? '#ffd98a' : '#ff9a3c', size: rand(0.9, 1.5) * k });
+      this.parts.push({ kind: 'flash', x, y, life: 0.07, max: 0.07 });
+      for (let i = 0; i < 10 && this.parts.length < MAX_PARTS; i++) { // sparks
+        const a = rand(0, TAU), v = rand(60, 260) * k;
+        this.parts.push({ kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: rand(0.18, 0.42), max: 0.42, color: Math.random() < 0.5 ? '#ffd98a' : '#ff9a3c', size: rand(0.8, 1.4) * k });
       }
-      for (let i = 0; i < 6 && this.parts.length < MAX_PARTS; i++) { // red paper
-        const a = rand(-Math.PI, 0), v = rand(40, 170) * k;
-        this.parts.push({ kind: 'paper', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(1.2, 2.2), max: 2.2, rot: rand(0, TAU), vr: rand(-9, 9), ph: rand(0, TAU), w: rand(2.4, 4.2) * k, h: rand(1.4, 2.4) * k, color: Math.random() < 0.6 ? this.col.red : this.col.redDark });
+      for (let i = 0; i < 10 && this.parts.length < MAX_PARTS; i++) { // red paper: it flutters down and stays on the top edge for a while
+        const a = rand(-Math.PI, 0), v = rand(40, 210) * k;
+        this.parts.push({ kind: 'paper', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(2.2, 3.6), max: 3.6, rot: rand(0, TAU), vr: rand(-10, 10), ph: rand(0, TAU), w: rand(1.6, 4.4) * k, h: rand(1.1, 2.4) * k, color: Math.random() < 0.6 ? this.col.red : this.col.redDark });
       }
-      this.parts.push({ kind: 'smoke', x, y, vx: rand(-6, 6), vy: -rand(14, 26), life: 1, max: 1, r: rand(3, 5) * k });
-      s.w2 += (Math.random() < 0.5 ? -1 : 1) * rand(0.5, 1.1); s.w1 += rand(-0.25, 0.25);
+      this.parts.push({ kind: 'smoke', x: x + rand(-3, 3) * k, y, vx: rand(-8, 8), vy: -rand(16, 30), life: rand(1.6, 2.2), max: 2.2, r: rand(4, 6) * k });
+      s.w2 += (s.kick = -s.kick) * rand(0.5, 1.1); s.w1 += rand(-0.3, 0.3); // each pop jerks the string the other way
       s.popped++;
     }
 
@@ -475,13 +478,18 @@
         s.w1 += a1 * dt; s.th1 += s.w1 * dt;
         const a2 = -GRAVITY / (CRACKERS * s.step * 0.5 + s.tassel) * Math.sin(s.th2) - 1.7 * s.w2 - a1 * 0.6;
         s.w2 += a2 * dt; s.th2 += s.w2 * dt;
+        if (s.th2 * s.dir > 0.14 && s.w2 * s.dir > 0) s.w2 *= -0.4; // the string never swings into the input box
         if (Math.abs(s.w1) > 0.003 || Math.abs(s.th1) > 0.002 || Math.abs(s.w2) > 0.003 || Math.abs(s.th2) > 0.002) active = true;
         else { s.w1 = s.th1 = s.w2 = s.th2 = 0; }
-        if (s.fuse >= 0) { // the fuse burns from the bottom up
+        if (s.fuse >= 0) { // the fuse burns from the bottom up, throwing sparks
           s.fuse += dt; s.gap -= dt; active = true;
           if (s.gap <= 0) {
-            if (s.popped < CRACKERS) { this.pop(s); s.gap = rand(0.08, 0.15); }
+            if (s.popped < CRACKERS) { this.pop(s); s.gap = rand(0.04, 0.08); }
             else { s.fuse = -1; s.gap = 2; } // the last one has gone: the cord fades, then a new string is hung
+          }
+          const p = this.pivot(s), y = this.fuseY(s);
+          for (let i = 0; i < 2 && this.parts.length < MAX_PARTS; i++) {
+            this.parts.push({ kind: 'spark', x: p.x + Math.sin(s.th2) * y, y: p.y + Math.cos(s.th2) * y, vx: rand(-70, 70) * k, vy: rand(-90, 40) * k, life: rand(0.1, 0.24), max: 0.24, color: '#ffd98a', size: rand(0.6, 1) * k });
           }
         } else if (s.popped >= CRACKERS) {
           s.gap -= dt; active = true;
@@ -600,34 +608,47 @@
       ctx.restore();
     }
 
+    // where the burning fuse is, measured along the cord from the top of the string
+    fuseY(s) {
+      const left = CRACKERS - s.popped;
+      return left === CRACKERS ? CRACKERS * s.step + s.tail * (1 - clamp(s.fuse / 0.14, 0, 1)) : left * s.step;
+    }
+
     drawString(s) {
       const { ctx } = this, k = this.k, p = this.pivot(s), left = CRACKERS - s.popped;
       const vis = s.popped >= CRACKERS ? (s.alpha > 0 ? s.alpha : s.grow) : 1;
       if (vis <= 0) return;
+      const len = CRACKERS * s.step, hw = 4.5 * k, ht = 2.1 * k; // half the length and half the thickness of a firecracker
       ctx.save();
       ctx.globalAlpha = vis;
       ctx.translate(p.x, p.y); ctx.rotate(-s.th2);
       // the cord: what is left of it, or the whole of it while it fades
-      const end = s.popped >= CRACKERS ? this.stringLen(s) : left * s.step + (left === CRACKERS ? s.tail : 0);
       ctx.strokeStyle = this.col.cord; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, end); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, s.popped >= CRACKERS ? len + s.tail : left * s.step); ctx.stroke();
+      if (left === CRACKERS) { // the fuse at the bottom, burning up to the first firecracker
+        const burnt = s.fuse >= 0 ? clamp(s.fuse / 0.14, 0, 1) : 0;
+        ctx.strokeStyle = '#8f927c';
+        ctx.beginPath(); ctx.moveTo(0, len + s.tail * burnt); ctx.quadraticCurveTo(1.5 * k, len + s.tail * (0.5 + 0.5 * burnt), 3 * k * (1 - burnt), len + s.tail); ctx.stroke();
+      }
       for (let i = 0; i < left; i++) { // the firecrackers, left and right of the cord
         ctx.save();
         ctx.translate(0, (i + 0.5) * s.step); ctx.rotate((i % 2 ? 1 : -1) * 0.62);
-        ctx.fillStyle = this.col.red; roundedRect(ctx, -5.5 * k, -2.5 * k, 11 * k, 5 * k, 1.2 * k); ctx.fill();
-        ctx.fillStyle = this.col.gold;
-        ctx.fillRect(-5.5 * k, -2.5 * k, 1.6 * k, 5 * k); ctx.fillRect(3.9 * k, -2.5 * k, 1.6 * k, 5 * k);
-        ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(-3.9 * k, -2.5 * k, 7.8 * k, 1.2 * k);
+        ctx.fillStyle = this.col.red; roundedRect(ctx, -hw, -ht, hw * 2, ht * 2, 1.1 * k); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(-hw + 1.4 * k, -ht, (hw - 1.4 * k) * 2, ht * 0.8); // lit from above: a round tube
+        ctx.fillStyle = 'rgba(0,0,0,0.24)'; ctx.fillRect(-hw, ht * 0.3, hw * 2, ht * 0.7);
+        ctx.fillStyle = this.col.gold; // the foil at both ends
+        ctx.fillRect(-hw, -ht, 1.4 * k, ht * 2); ctx.fillRect(hw - 1.4 * k, -ht, 1.4 * k, ht * 2);
+        ctx.fillStyle = this.col.label; ctx.fillRect(-1.1 * k, -ht, 2.2 * k, ht * 2); // the label round the middle
         ctx.restore();
       }
       if (s.fuse >= 0 && left > 0) { // the spark at the end of the fuse
-        const y = left * s.step;
+        const y = this.fuseY(s), r = (2.4 + 0.7 * Math.sin(this.time * 90)) * k;
         ctx.globalCompositeOperation = 'lighter';
-        const glow = ctx.createRadialGradient(0, y, 0, 0, y, 7 * k);
-        glow.addColorStop(0, 'rgba(255,220,150,0.9)'); glow.addColorStop(1, 'rgba(255,160,60,0)');
-        ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, y, 7 * k, 0, TAU); ctx.fill();
+        const glow = ctx.createRadialGradient(0, y, 0, 0, y, 10 * k);
+        glow.addColorStop(0, 'rgba(255,225,160,0.95)'); glow.addColorStop(1, 'rgba(255,150,50,0)');
+        ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, y, 10 * k, 0, TAU); ctx.fill();
         ctx.globalCompositeOperation = 'source-over';
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, y, 1.4 * k, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, y, r * 0.6, 0, TAU); ctx.fill();
       }
       ctx.restore();
     }
@@ -685,10 +706,10 @@
         ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.color;
         ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, TAU); ctx.fill();
       } else if (p.kind === 'flash') {
-        const f = p.life / p.max, glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 18 * k);
+        const f = p.life / p.max, glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 22 * k);
         glow.addColorStop(0, 'rgba(255,250,220,' + f + ')'); glow.addColorStop(0.4, 'rgba(255,200,110,' + (0.6 * f) + ')'); glow.addColorStop(1, 'rgba(255,160,60,0)');
         ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = glow;
-        ctx.beginPath(); ctx.arc(p.x, p.y, 18 * k, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(p.x, p.y, 22 * k, 0, TAU); ctx.fill();
         ctx.globalCompositeOperation = 'source-over';
       } else if (p.kind === 'paper' || p.kind === 'gold') {
         ctx.globalAlpha = clamp(p.life / 0.3, 0, 1);
@@ -698,7 +719,7 @@
         if (p.kind === 'gold') ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size); else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
         ctx.restore();
       } else { // smoke
-        const f = 1 - p.life / p.max, rad = p.r + f * 12 * k, puff = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad);
+        const f = 1 - p.life / p.max, rad = p.r + f * 16 * k, puff = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad);
         puff.addColorStop(0, this.col.smoke); puff.addColorStop(1, 'rgba(210,210,210,0)');
         ctx.globalAlpha = 1 - f; ctx.fillStyle = puff;
         ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, TAU); ctx.fill();
