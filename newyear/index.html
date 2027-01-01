@@ -7,13 +7,13 @@
 <title>Happy New Year — a fireworks input box</title>
 <style>
   :root {
-    --bg: #000000;
-    --fg: #f2f0e8;
-    --muted: #8f8d86;
-    --box: #141414;
-    --line: #2e2e2e;
-    --line-strong: #4a4a4a;
-    --cloud: #F2C14E; // gold, the colour of a Western New Year
+    --bg: #171717;
+    --fg: #ffffff;
+    --muted: #939393;
+    --box: #2a2a2a;
+    --line: #363636;
+    --line-strong: #5a5a5a;
+    --spark: #F2C14E; /* gold, the colour of a Western New Year */
   }
 
   * { box-sizing: border-box; }
@@ -39,13 +39,13 @@
     display: flex;
     align-items: center;
     gap: 14px;
-    margin: 0 0 64px;
+    margin: 0 0 44px;
     font-family: "Source Serif 4", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
-    font-size: clamp(26px, 3.6vw, 32px);
+    font-size: clamp(28px, 4.6vw, 35px);
     font-weight: 400;
     letter-spacing: .005em;
   }
-  .greeting .cloud { flex: none; width: 1.05em; height: 1.05em; color: var(--cloud); }
+  .greeting .spark { flex: none; width: 1.05em; height: 1.05em; color: var(--spark); }
 
   /* Input box */
   .composer {
@@ -53,14 +53,14 @@
     max-width: 760px;
     background: var(--box);
     border: 1px solid var(--line);
-    border-radius: 12px;
+    border-radius: 16px;
     transition: border-color .15s;
   }
   .composer:focus-within { border-color: var(--line-strong); }
   textarea {
     display: block;
     width: 100%;
-    min-height: 72px;
+    min-height: 81px;
     max-height: 180px;
     padding: 12px 20px 4px;
     border: 0;
@@ -84,10 +84,10 @@
     color: var(--muted);
     cursor: pointer;
   }
-  .tool.plus { width: 26px; height: 26px; border: 1px solid var(--line-strong); }
+  .tool.plus { width: 28px; height: 28px; }
   .grow { flex: 1; }
 
-  /* Close button: a snowflake in the top-right corner of the page */
+  /* Switch in the top-right corner of the page */
   .close {
     position: fixed; top: 14px; right: 18px; z-index: 70;
     width: 32px; height: 32px; padding: 0;
@@ -97,12 +97,25 @@
     opacity: .8; cursor: pointer;
   }
   .close:hover { opacity: 1; background: rgba(128, 128, 128, .16); }
+  .close.off { opacity: .35; }
+
+  /* Row under the input box */
+  .meta {
+    width: 100%; max-width: 760px;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0 46px 0 20px; margin-top: 16px;
+    font-size: 15px;
+  }
+  .meta .project { display: inline-flex; align-items: center; gap: 6px; }
+  .meta .model { display: inline-flex; align-items: center; gap: 12px; }
+  .meta .dim { color: var(--muted); }
+  .meta .auto { margin-left: 26px; }
 </style>
 </head>
 <body>
 <main class="page">
   <h1 class="greeting">
-    <svg class="cloud" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.5 19a4.5 4.5 0 0 1-.4-8.98 6 6 0 0 1 11.4 1.2 3.9 3.9 0 0 1-.4 7.78z"/></svg>
+    <svg class="spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 12L10.8 0.8M12 12L15.2 0.75M12 12L18.4 2.9M12 12L20.9 7.9M12 12L22.8 11.5M12 12L22.3 15.3M12 12L19.6 21M12 12L14.8 23.7M12 12L10.3 21M12 12L7.85 17.1M12 12L5.4 12.5M12 12L7.35 5.4"/></svg>
     Happy New Year
   </h1>
 
@@ -110,7 +123,7 @@
     <textarea id="input" rows="1" placeholder="Type to set off fireworks"></textarea>
     <div class="toolbar">
       <button class="tool plus" type="button" aria-label="Add">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
       </button>
       <span class="grow"></span>
       <button class="tool" type="button" aria-label="Voice input">
@@ -121,10 +134,15 @@
       </button>
     </div>
   </div>
+
+  <div class="meta">
+    <span class="project">Project <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+    <span class="model">Sonnet 5.6 <span class="dim">Medium</span> <span class="auto">Auto</span></span>
+  </div>
 </main>
 
-<button class="close" id="close" type="button" aria-label="Close" title="Close">
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M3.34 7l17.32 10M20.66 7L3.34 17"/><path d="M12 5.5l-2-2M12 5.5l2-2M12 18.5l-2 2M12 18.5l2 2M5.6 8.2l-.4-2.8M5.6 8.2l-2.8.4M18.4 15.8l.4 2.8M18.4 15.8l2.8-.4M18.4 8.2l.4-2.8M18.4 8.2l2.8.4M5.6 15.8l-.4 2.8M5.6 15.8l-2.8-.4"/></svg>
+<button class="close" id="close" type="button" aria-label="Fireworks" title="Fireworks on / off" aria-pressed="false">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 2.5v5.5M12 16v5.5M2.5 12H8M16 12h5.5M6.2 6.2l2.4 2.4M15.4 15.4l2.4 2.4M17.8 6.2l-2.4 2.4M8.6 15.4l-2.4 2.4"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg>
 </button>
 
 <script>
@@ -433,12 +451,14 @@ function autosize() {
 input.addEventListener('input', autosize);
 
 // mount the fireworks on the input box
-const ny = NewYearBox.mount(composer);
+let ny = NewYearBox.mount(composer);
 
-// a small close button dismisses the fireworks
-document.getElementById('close').addEventListener('click', (e) => {
-  ny.destroy();
-  e.currentTarget.remove();
+// the firework in the corner is a switch: it turns the fireworks off, and on again
+const close = document.getElementById('close');
+close.addEventListener('click', () => {
+  if (ny) { ny.destroy(); ny = null; } else ny = NewYearBox.mount(composer);
+  close.classList.toggle('off', !ny);
+  close.setAttribute('aria-pressed', ny ? 'false' : 'true');
 });
 </script>
 </body>

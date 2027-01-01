@@ -17,7 +17,7 @@ Double-click `index.html`, or open it from any static server. No build step, no 
 - The seven colours are the flame colours of metal salts: sodium, strontium, calcium, barium, copper, potassium and magnesium.
 - On New Year's Day eight fireworks go off by themselves when the page opens.
 - Nothing is ever drawn in front of the input box. With "reduce motion" enabled in the system, only a still firework is drawn.
-- A snowflake in the top-right corner of the page dismisses the fireworks.
+- A firework in the top-right corner of the page turns the fireworks off; click it again to turn them back on.
 
 ## Use it on your own input box
 
@@ -32,7 +32,7 @@ const ny = NewYearBox.mount(document.querySelector('.composer'), {
 // ny.destroy();  // unmount
 ```
 
-The × button in the demo page is not part of `NewYearBox`: it simply calls `destroy()`.
+The switch in the demo page is not part of `NewYearBox`: it calls `destroy()` and `mount()`.
 
 ## Layout
 

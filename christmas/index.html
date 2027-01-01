@@ -3,45 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
 <title>Let it snow — a snowy input box</title>
 <style>
   :root {
-    --bg: #f4f3ee;
-    --fg: #1f1e1c;
-    --muted: #77756d;
-    --box: #ffffff;
-    --line: #dcdad1;
-    --line-strong: #c6c3b7;
+    --bg: #171717;
+    --fg: #ffffff;
+    --muted: #939393;
+    --box: #2a2a2a;
+    --line: #363636;
+    --line-strong: #5a5a5a;
+    --spark: #d97757;
     /* Snow colors: override these CSS variables on the page */
     --snow: #ffffff;
-    --snow-grain: rgba(20, 40, 80, .085);
-    --snow-shadow: rgba(60, 90, 140, .28);
-    --snow-edge: rgba(105, 135, 185, .38);
+    --snow-grain: rgba(0, 0, 0, .06);
+    --snow-shadow: rgba(0, 0, 0, .35);
+    --snow-edge: transparent;
     --snow-flake: #ffffff;
     --snow-flake-dim: #b9bcc4;
-    --snow-flake-edge: rgba(110, 140, 190, .34);
+    --snow-flake-edge: rgba(0, 0, 0, .25);
     --snow-face: #1c1c1f;
-    --snow-twig: #5a4634;
-    --snow-shade: rgba(60, 90, 140, .12);
+    --snow-twig: #3a3a3a;
+    --snow-shade: rgba(0, 0, 0, .10);
     --snow-nose: #d8634a;
     --snow-scarf: #d9553f;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #1f1f1f;
-      --fg: #f2f0e8;
-      --muted: #9a9890;
-      --box: #2b2b2b;
-      --line: #3d3d3d;
-      --line-strong: #5a5a5a;
-      --snow-grain: rgba(0, 0, 0, .06);
-      --snow-shadow: rgba(0, 0, 0, .35);
-      --snow-edge: transparent;
-      --snow-flake-edge: rgba(0, 0, 0, .25);
-      --snow-twig: #a58a6a;
-      --snow-shade: rgba(0, 0, 0, .10);
-    }
   }
 
   * { box-sizing: border-box; }
@@ -67,13 +52,13 @@
     display: flex;
     align-items: center;
     gap: 14px;
-    margin: 0 0 64px;
+    margin: 0 0 44px;
     font-family: "Source Serif 4", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
-    font-size: clamp(26px, 3.6vw, 32px);
+    font-size: clamp(28px, 4.6vw, 35px);
     font-weight: 400;
     letter-spacing: .005em;
   }
-  .greeting .cloud { flex: none; width: 1.05em; height: 1.05em; color: #d97757; }
+  .greeting .spark { flex: none; width: 1.05em; height: 1.05em; color: var(--spark); }
 
   /* Input box */
   .composer {
@@ -81,18 +66,14 @@
     max-width: 760px;
     background: var(--box);
     border: 1px solid var(--line);
-    border-radius: 12px;
-    box-shadow: 0 2px 10px rgba(20, 20, 30, .05), 0 10px 30px rgba(20, 20, 30, .06);
-    transition: border-color .15s, box-shadow .15s;
+    border-radius: 16px;
+    transition: border-color .15s;
   }
-  .composer:focus-within {
-    border-color: var(--line-strong);
-    box-shadow: 0 2px 10px rgba(20, 20, 30, .06), 0 12px 34px rgba(20, 20, 30, .09);
-  }
+  .composer:focus-within { border-color: var(--line-strong); }
   textarea {
     display: block;
     width: 100%;
-    min-height: 72px;
+    min-height: 81px;
     max-height: 180px;
     padding: 12px 20px 4px;
     border: 0;
@@ -116,10 +97,10 @@
     color: var(--muted);
     cursor: pointer;
   }
-  .tool.plus { width: 26px; height: 26px; border: 1px solid var(--line-strong); }
+  .tool.plus { width: 28px; height: 28px; }
   .grow { flex: 1; }
 
-  /* Close button: a snowflake in the top-right corner of the page */
+  /* Switch in the top-right corner of the page */
   .close {
     position: fixed; top: 14px; right: 18px; z-index: 70;
     width: 32px; height: 32px; padding: 0;
@@ -129,12 +110,25 @@
     opacity: .8; cursor: pointer;
   }
   .close:hover { opacity: 1; background: rgba(128, 128, 128, .16); }
+  .close.off { opacity: .35; }
+
+  /* Row under the input box */
+  .meta {
+    width: 100%; max-width: 760px;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0 46px 0 20px; margin-top: 16px;
+    font-size: 15px;
+  }
+  .meta .project { display: inline-flex; align-items: center; gap: 6px; }
+  .meta .model { display: inline-flex; align-items: center; gap: 12px; }
+  .meta .dim { color: var(--muted); }
+  .meta .auto { margin-left: 26px; }
 </style>
 </head>
 <body>
 <main class="page">
   <h1 class="greeting">
-    <svg class="cloud" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.5 19a4.5 4.5 0 0 1-.4-8.98 6 6 0 0 1 11.4 1.2 3.9 3.9 0 0 1-.4 7.78z"/></svg>
+    <svg class="spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 12L10.8 0.8M12 12L15.2 0.75M12 12L18.4 2.9M12 12L20.9 7.9M12 12L22.8 11.5M12 12L22.3 15.3M12 12L19.6 21M12 12L14.8 23.7M12 12L10.3 21M12 12L7.85 17.1M12 12L5.4 12.5M12 12L7.35 5.4"/></svg>
     Let it snow
   </h1>
 
@@ -142,7 +136,7 @@
     <textarea id="input" rows="1" placeholder="How can I help you today?"></textarea>
     <div class="toolbar">
       <button class="tool plus" type="button" aria-label="Add">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
       </button>
       <span class="grow"></span>
       <button class="tool" type="button" aria-label="Voice input">
@@ -153,9 +147,14 @@
       </button>
     </div>
   </div>
+
+  <div class="meta">
+    <span class="project">Project <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+    <span class="model">Sonnet 5.6 <span class="dim">Medium</span> <span class="auto">Auto</span></span>
+  </div>
 </main>
 
-<button class="close" id="close" type="button" aria-label="Close" title="Close">
+<button class="close" id="close" type="button" aria-label="Snow" title="Snow on / off" aria-pressed="false">
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M3.34 7l17.32 10M20.66 7L3.34 17"/><path d="M12 5.5l-2-2M12 5.5l2-2M12 18.5l-2 2M12 18.5l2 2M5.6 8.2l-.4-2.8M5.6 8.2l-2.8.4M18.4 15.8l.4 2.8M18.4 15.8l2.8-.4M18.4 8.2l.4-2.8M18.4 8.2l2.8.4M5.6 15.8l-.4 2.8M5.6 15.8l-2.8-.4"/></svg>
 </button>
 
@@ -1575,12 +1574,14 @@ function autosize() {
 input.addEventListener('input', autosize);
 
 // mount the snow on the input box
-const snow = SnowBox.mount(composer);
+let snow = SnowBox.mount(composer);
 
-// a small close button dismisses the snow
-document.getElementById('close').addEventListener('click', (e) => {
-  snow.destroy();
-  e.currentTarget.remove();
+// the snowflake in the corner is a switch: it turns the snow off, and on again
+const close = document.getElementById('close');
+close.addEventListener('click', () => {
+  if (snow) { snow.destroy(); snow = null; } else snow = SnowBox.mount(composer);
+  close.classList.toggle('off', !snow);
+  close.setAttribute('aria-pressed', snow ? 'false' : 'true');
 });
 </script>
 </body>

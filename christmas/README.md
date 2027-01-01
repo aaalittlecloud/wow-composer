@@ -19,7 +19,7 @@ Double-click `index.html`, or open it from any static server. No build step, no 
 - A ball too big to sit steadily, or a fourth tier of any size: the whole stack collapses into a heap with a few crumbs.
 - A snowball that hits a snowman: the head drops back onto the snow as a plain snowball and stays where it lands, while the body and the ball that hit it burst into crumbs; press down on a snowman's head long enough and it collapses into a mound with a small peak beside it. A snowball in hand is carried past or through snowmen without touching them; pressed down through one, from above its head to the top edge of the input box, it collapses it into a mound. When the snow under a snowman is rolled away, it drops at once.
 - A snowball rolled past either end of the input box falls off; a snowball in hand can be dragged below the top edge of the input box and then stays on the ground: it is let go only at the two ends, when the cursor goes below the middle of the box there; cleared snow slowly builds back up; a collapsed snowman never grows back.
-- A snowflake in the top-right corner of the page dismisses the snow.
+- A snowflake in the top-right corner of the page turns the snow off; click it again to turn it back on.
 
 ## Use it on your own input box
 
@@ -34,7 +34,7 @@ const snow = SnowBox.mount(document.querySelector('.composer'), {
 // snow.destroy();  // unmount
 ```
 
-The × button in the demo page is not part of `SnowBox`: it simply calls `destroy()`.
+The snowflake in the demo page is not part of `SnowBox`: it calls `destroy()` and `mount()`.
 
 Override the snow colours with CSS variables: `--snow`, `--snow-grain`, `--snow-shadow`, `--snow-edge`, `--snow-flake`, `--snow-flake-dim`, `--snow-flake-edge`, `--snow-face`, `--snow-twig`, `--snow-shade`, `--snow-nose`, `--snow-scarf`. With "reduce motion" enabled in the system, only the static scene is shown: no falling snow, no snow build-up.
 
@@ -61,7 +61,7 @@ christmas/
 
 - The original only ever appeared in a public demo video of about 8 seconds. This project was written from public descriptions and from measurements of that video; there is no original code.
 - The arms of a three-tier snowman grow from the middle ball, based on the three-tier snowman with the red scarf in the original video.
-- Heap shapes (the low dome of a landed ball, the broad heap with a small peak of a collapse) and the knock-down and press-to-collapse sequences were calibrated against frame-by-frame captures of the original; the rate at which cleared snow builds back up, and the outline and shadow in light themes, are our own choices.
+- Heap shapes (the low dome of a landed ball, the broad heap with a small peak of a collapse) and the knock-down and press-to-collapse sequences were calibrated against frame-by-frame captures of the original; the rate at which cleared snow builds back up is our own choice.
 - The scarf appears about half the time and the face looks toward the middle of the input box, based on the four snowmen in the video.
 - The peak of a collapsed snowman forms on the side behind it (away from the middle of the input box). The video shows one collapse only, of a snowman on the right that faces the middle.
 
