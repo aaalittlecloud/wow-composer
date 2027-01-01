@@ -13,10 +13,10 @@ Double-click `index.html`, or open it from any static server. No build step, no 
 ## How to play
 
 - Type in the input box: every three bytes of text launch a firework (three letters, or one Chinese character). It rises from the top edge of the box and bursts above it, somewhere along the box.
-- Each firework has a random type and colour. There are six types: a chrysanthemum (a ball of stars with long streaks), a peony (a ball of clean dots with a smaller ball of another colour inside it), a willow (gold stars that droop), a palm (a few gold arms that shoot up, spread out and arch over, each shedding a plume of sparks), a crossette (bright stars that fly out and each burst into four) and a strobe (a cloud of stars that blink). Willows and palms burn gold and strobes are white; the other types take the character's colour.
+- Each firework has a random type and colour. There are six types: a chrysanthemum (a ball of stars with long streaks), a peony (a ball of clean dots with a smaller ball of another colour inside it), a willow (gold stars that droop), a palm (a few gold arms that shoot up, spread out and arch over, each shedding a plume of sparks), a crossette (bright stars that fly out in all directions and each burst into four) and a strobe (a cloud of stars that blink). Willows and palms burn gold and strobes are white; the other types take the character's colour.
 - The seven colours are the flame colours of metal salts: sodium, strontium, calcium, barium, copper, potassium and magnesium.
 - About a third of the fireworks are small, low and dim, as if far away, so the sky has depth.
-- On New Year's Day a short show goes off by itself when the page opens: five waves, each one a clean, symmetrical picture, from distant shells to the finale.
+- On New Year's Day a short show goes off by itself when the page opens: five flights of shells, fired in quick irregular succession with a pause between flights, from distant shells to the climax and a last palm.
 - Nothing is ever drawn in front of the input box. With "reduce motion" enabled in the system, only a still firework is drawn.
 - A firework in the top-right corner of the page turns the fireworks off; click it again to turn them back on.
 
@@ -49,7 +49,7 @@ newyear/
 - All sizes scale with "input box width ÷ 1045", the same reference width as the `christmas` style.
 - The canvas covers the page and is cut out around the input box's rounded rectangle, so sparks never cross the box.
 - A firework is a shell that rises for 0.42 s and bursts into 7–150 stars. Stars are drawn additively with a trail, a coloured head and a white core; they slow down in the air, fall and flicker out. Each type gives its stars their own speed, air drag, gravity and trail: a chrysanthemum's stars all leave at one speed, so from the side the ball shows a bright rim, a sparser middle and long streaks; a peony is a thicker ball drawn as clean dots, with a smaller ball of another colour inside it; a willow's stars burn long and droop; a palm's arms rise, spread and arch over, shedding a plume of small sparks along their path; a crossette's stars split into four at right angles; a strobe's stars blink on and off as they drift down.
-- The New Year's Day show is a fixed list of shells (second, place along the box, type, colour, size, height) fired in waves, each wave one picture with a pause before the next; a small shell is drawn with fewer, smaller and dimmer stars, as a distant one.
+- The New Year's Day show is a list of shells (second, place along the box, type, colour, size, height) fired in flights with a pause between them; every shell is fired a little off its place in the list, so no two shows are the same. A small shell is drawn with fewer, smaller and dimmer stars, as a distant one.
 - What counts as "typed" is the text that is new in the field since the last keystroke, so an input method, a paste (six fireworks at most) and deleting text all behave. Its length is counted in UTF-8 bytes, three bytes make one firework, and what is left over waits for the next keystroke.
 
 ## Known differences
