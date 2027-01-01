@@ -1074,7 +1074,7 @@
           // the mound is 80% there on the first frame and complete on the second; the head is swallowed with it
           const fd = first ? 0.8 : 1;
           if (fd > c.fd) { this.mound(c, fd); c.fd = fd; }
-          c.sink = first ? 0.36 : 1;
+          c.sink = first ? 0.2 : 1;
           // then the head's snow gathers into a small peak beside the mound, quickly at first and then more slowly
           const u = clamp((c.t - PEAK_DELAY) / PEAK_TIME, 0, 1), p = 0.85 * Math.sin(u * Math.PI / 2) + 0.15 * u;
           if (p > c.p) { this.peak(c, p - c.p); c.p = p; }
@@ -1276,7 +1276,7 @@
       ctx.restore();
     }
 
-    // a collapsing snowman: the lower balls have already melted into the mound; for one more frame the head, with its scarf, is still sinking into it
+    // a collapsing snowman: the lower balls have already melted into the mound; for one more frame the head is still sinking into it
     drawSinkingHead(m) {
       const c = m.collapsing;
       if (!c || c.sink >= 1) return;
@@ -1285,7 +1285,6 @@
       ctx.save();
       ctx.translate(0, c.sink * c.h);
       this.snowDisc(top.x, top.y, top.r, BALL_GRAIN, true);
-      if (m.scarf) this.drawScarf(top, m.nose, 1);
       ctx.restore();
     }
 
@@ -1388,55 +1387,61 @@
       ctx.restore();
     }
 
-    // what a collapsed snowman leaves on its mound for a moment: the two arms lie at the mound's feet and the scarf comes to rest
-    // on the slope it was facing; all of it is gone within a few frames
+    // what a collapsed snowman leaves on its mound: for three frames at 30 fps the scarf and the nose lie where the head sank in
+    // and the two arms drop to the mound's feet; on the next frame they are gone
     drawRemnants(m) {
       const c = m.collapsing;
       if (!c) return;
       const { ctx, col } = this;
       const g = this.manGeom(m), top = g[g.length - 1], r0 = g[0].r, rh = top.r, d = m.nose, k = this.k;
-      const t = c.t;
-      const armA = clamp(1 - (t - 2.5 * SINK_TIME) / (1.5 * SINK_TIME), 0, 1);
-      if (armA > 0) {
-        const len = clamp(0.5 * r0, 9 * k, 20 * k);
-        ctx.save();
-        ctx.globalAlpha = armA;
-        ctx.strokeStyle = col.twig;
-        ctx.lineCap = 'round';
-        ctx.lineWidth = Math.max(1.5, Math.min(0.065 * r0, 2.4 * k));
-        ctx.beginPath();
-        for (const sd of [-1, 1]) {
-          const x0 = m.x + sd * 1.2 * r0, y0 = this.surfaceY(x0) - 1.5 * k;
-          const x1 = x0 + sd * len * 0.8, y1 = this.surfaceY(x1) - 1.5 * k;
-          if (!isFinite(y0) || !isFinite(y1)) continue; // the mound reaches past the end of the input box
-          const ang = Math.atan2(y1 - y0, x1 - x0);
-          ctx.moveTo(x0, y0);
-          ctx.lineTo(x1, y1);
-          for (const off of [-0.75, 0, 0.75]) {
-            ctx.moveTo(x1, y1);
-            ctx.lineTo(x1 + Math.cos(ang + off) * 0.26 * len, y1 + Math.sin(ang + off) * 0.26 * len);
-          }
+      const u = (c.t - SINK_TIME) / SINK_TIME; // thirtieths of a second since the head began to sink
+      if (u >= 3) return;
+      const sinking = c.sink < 1; // the head is still sinking into the mound
+      const fall = sinking ? 1 : 1 - clamp(u, 0, 1); // 1 while they are still in the air, 0 once they have come to rest
+      const len = clamp(0.5 * r0, 9 * k, 20 * k), cx = m.x - 0.2 * d * r0; // the mound is centred a little behind the snowman
+      ctx.save();
+      ctx.globalAlpha = clamp(3 - u, 0, 1);
+      // the two arms: at the mound's feet, the inner end a little higher than the outer one
+      ctx.strokeStyle = col.twig;
+      ctx.lineCap = 'round';
+      ctx.lineWidth = Math.max(1.5, Math.min(0.065 * r0, 2.4 * k));
+      ctx.beginPath();
+      for (const sd of [-1, 1]) {
+        const x0 = cx + sd * 0.68 * c.hw, y0 = m.y - (16 + 30 * fall) * k;
+        const x1 = cx + sd * 0.92 * c.hw, y1 = m.y - (7 + 30 * fall) * k;
+        const ang = Math.atan2(y1 - y0, x1 - x0);
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+        for (const off of [-0.75, 0, 0.75]) {
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x1 + Math.cos(ang + off) * 0.26 * len, y1 + Math.sin(ang + off) * 0.26 * len);
         }
-        ctx.stroke();
-        ctx.restore();
       }
-      const scA = c.sink < 1 ? 0 : clamp(1 - (t - 2.5 * SINK_TIME) / (2 * SINK_TIME), 0, 1);
-      if (m.scarf && scA > 0) {
-        const slide = (t - SINK_TIME) / SINK_TIME * 3 * k; // it slips a little further down the slope each frame
-        const x = m.x + d * (0.9 * rh + slide), yTop = this.surfaceY(x);
-        if (!isFinite(yTop)) return;
-        const y = yTop + 0.45 * Math.max(0, m.y - yTop);
-        ctx.save();
-        ctx.globalAlpha = scA;
-        ctx.fillStyle = col.scarf;
-        ctx.translate(x, y);
-        ctx.rotate(d * 0.25);
-        roundedRect(ctx, -rh, -rh * 0.26, rh * 2, rh * 0.52, rh * 0.2);
-        ctx.fill();
-        roundedRect(ctx, d * rh * 0.5 - rh * 0.25, 0, rh * 0.5, rh * 1.5, rh * 0.14);
-        ctx.fill();
-        ctx.restore();
+      ctx.stroke();
+      if (m.scarf) {
+        if (sinking) { // still on the head as it sinks: drawn over the mound, so that the tail shows
+          ctx.translate(0, c.sink * c.h);
+          this.drawScarf(top, d, 1);
+          ctx.translate(0, -c.sink * c.h);
+        } else { // then it lies on the mound, on the side the snowman was facing
+          const y = top.y + rh * 0.78 + c.h * (0.445 - 0.245 * fall);
+          ctx.save();
+          ctx.translate(m.x + d * rh, y);
+          ctx.rotate(-d * 0.31);
+          ctx.fillStyle = col.scarf;
+          roundedRect(ctx, -rh * 0.8, -rh * 0.22, rh * 1.6, rh * 0.45, rh * 0.18);
+          ctx.fill();
+          roundedRect(ctx, d > 0 ? rh * 0.44 : -rh * 0.8, 0, rh * 0.36, rh * 0.95, rh * 0.12);
+          ctx.fill();
+          ctx.restore();
+          // and the nose, behind it
+          ctx.fillStyle = col.nose;
+          ctx.beginPath();
+          ctx.ellipse(m.x - d * 1.8 * rh, top.y + rh * 0.78 + c.h * (0.37 - 0.17 * fall), rh * 0.2, rh * 0.12, 0, 0, TAU);
+          ctx.fill();
+        }
       }
+      ctx.restore();
     }
 
     drawLayer() {
