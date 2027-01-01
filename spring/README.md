@@ -15,7 +15,7 @@ Double-click `index.html`, or open it from any static server. No build step, no 
 - Click a string of firecrackers to light it: the fuse burns from the bottom, the firecrackers pop one after another with a flash, sparks, red paper and a little smoke, and a new string is hung a few seconds later.
 - Click a lantern to turn its light on or off. Brushing past it with the pointer makes it swing.
 - Click the 福 on the top edge and it turns upside down (倒福, "the blessing has arrived"); click again and it turns back.
-- Red envelopes drift down and stand on the top edge. Click one and it opens: a gold coin pops out.
+- Red envelopes drift down and stand on the top edge, nine in all. Click one and it opens: a gold coin pops out, and it does not come back.
 - On Spring Festival Eve and on the first day of the lunar year the celebration starts by itself: the lanterns swing, the 福 turns over and both strings go off.
 - A lantern in the top-right corner of the page turns the decorations off; click it again to turn them back on.
 - With "reduce motion" enabled in the system, only the still scene is shown; clicks still work, without animation.

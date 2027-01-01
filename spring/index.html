@@ -179,7 +179,7 @@
  *      and the firecrackers pop one after another, with a flash, sparks, red paper and a little smoke; a new string is hung
  *      a few seconds later.
  *   2. A small 福 paper stands on the top edge. Click it and it turns upside down (倒福); click again and it turns back.
- *   3. Red envelopes drift down and stand on the top edge. Click one and it opens: a gold coin pops out.
+ *   3. Red envelopes drift down and stand on the top edge, nine in all. Click one and it opens: a gold coin pops out. They do not come back.
  *   4. On Spring Festival Eve and on the first day of the lunar year the celebration starts by itself.
  *
  * All sizes scale with "input box width / 656".
@@ -245,6 +245,7 @@
       this.fu = { flipped: false, t: 0, sway: 0, swayT: 2 };
       this.pending = [];     // timed steps of the celebration: [seconds, fn]
       this.spawnT = 1.5;
+      this.spawned = 0;      // envelopes are a one-time gift: once they have all come down, no more
       this.ptr = { x: -999, y: -999, vx: 0, t: 0 };
       this.dirty = true;
       this.off = [];
@@ -447,10 +448,12 @@
     /* ---------- red envelopes ---------- */
 
     spawn(resting) {
+      if (this.spawned >= MAX_ENVELOPES) return;
       const free = this.slots.map((x, i) => i).filter((i) => !this.envelopes.some((e) => e.slot === i));
       if (!free.length) return;
       const slot = free[Math.floor(Math.random() * free.length)];
       this.envelopes.push({ id: ++this.id, slot, x: this.slots[slot], y: resting ? this.rect.top : -this.envH - 6, state: resting ? 'rest' : 'fall', t: 0, tilt: rand(-0.08, 0.08), ph: rand(0, TAU), vy: rand(62, 88) * this.k });
+      this.spawned++;
     }
 
     open(e) {
