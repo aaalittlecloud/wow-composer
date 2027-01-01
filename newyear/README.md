@@ -13,7 +13,7 @@ Double-click `index.html`, or open it from any static server. No build step, no 
 ## How to play
 
 - Type in the input box: every character launches a firework. It rises from the top edge of the box and bursts above it, somewhere along the box.
-- The character picks the colour and the shape, so the same word always paints the same sky. There are three shapes: a sphere, a ring and a willow.
+- The character picks the colour and the shape, so the same word always paints the same sky. There are three shapes: a sphere, a peony (a ball of stars with a smaller ball of another colour inside it) and a willow.
 - The seven colours are the flame colours of metal salts: sodium, strontium, calcium, barium, copper, potassium and magnesium.
 - On New Year's Day eight fireworks go off by themselves when the page opens.
 - Nothing is ever drawn in front of the input box. With "reduce motion" enabled in the system, only a still firework is drawn.
@@ -47,7 +47,7 @@ newyear/
 
 - All sizes scale with "input box width ÷ 1045", the same reference width as the `christmas` style.
 - The canvas covers the page and is cut out around the input box's rounded rectangle, so sparks never cross the box.
-- A firework is a shell that rises for 0.42 s and bursts into 64–100 sparks. Sparks are drawn additively with a trail that fades towards its start, a coloured head and a white core; they slow down in the air, fall and flicker out. A sphere is a ball of sparks all leaving at one speed, so from the side it shows a bright rim, a sparser middle and long streaks; a willow lives longer and droops further.
+- A firework is a shell that rises for 0.42 s and bursts into 64–144 sparks. Sparks are drawn additively with a trail that fades towards its start, a coloured head and a white core; they slow down in the air, fall and flicker out. A sphere is a ball of sparks all leaving at one speed, so from the side it shows a bright rim, a sparser middle and long streaks; a peony is a thicker ball drawn as clean dots, with a smaller ball of another colour inside it; a willow lives longer and droops further.
 - What counts as "typed" is the text that is new in the field since the last keystroke, so an input method, a paste (six fireworks at most) and deleting text all behave.
 
 ## Known differences
