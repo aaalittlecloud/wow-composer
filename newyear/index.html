@@ -100,17 +100,16 @@
   .close:hover { opacity: 1; background: rgba(128, 128, 128, .16); }
   .close.off { opacity: .35; }
 
-  /* Row under the input box */
+  /* Row of buttons under the input box */
   .meta {
     width: 100%; max-width: 789px;
     display: flex; justify-content: space-between; align-items: center;
     padding: 0 46px 0 18px; margin-top: 15px;
-    font-size: 15px;
+    height: 24px;
   }
-  .meta .project { display: inline-flex; align-items: center; gap: 6px; }
+  .meta button { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
   .meta .model { display: inline-flex; align-items: center; gap: 12px; }
-  .meta .dim { color: var(--muted); }
-  .meta .auto { margin-left: 26px; }
+  .meta .model button:last-child { margin-left: 26px; }
 </style>
 </head>
 <body>
@@ -136,9 +135,14 @@
     </div>
   </div>
 
+  <!-- Buttons under the input box, as in the original: one on the left, three on the right; no labels -->
   <div class="meta">
-    <span class="project">Project <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
-    <span class="model">Sonnet 5.6 <span class="dim">Medium</span> <span class="auto">Auto</span></span>
+    <button type="button"></button>
+    <span class="model">
+      <button type="button"></button>
+      <button type="button"></button>
+      <button type="button"></button>
+    </span>
   </div>
 </main>
 
